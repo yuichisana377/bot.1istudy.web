@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="d49da53abc";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="19dd325d08";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -5107,6 +5107,20 @@ async function finishAutoTimerIfPending() {
     if (!state.ok || (state.state !== 'running' && !pausedByHide)) {
       // 既に本人が別の画面（StudyLog等）で止めている等、このプレイ発の予約は
       // もう役目を終えているので消す。
+      localStorage.removeItem('cm_pending_timer_memo');
+      return;
+    }
+
+    // ★ 一時停止中の既存タイマーに合流していた場合（base_sec>0）は、自動保存も停止もしない。
+    //   合流前の手動計測を消さないよう、一時停止に戻すだけにして、保存はStudyLog側の手動に任せる。
+    if ((pending.base_sec || 0) > 0) {
+      if (!pausedByHide) {
+        await fetch(`${API_BASE}timer_pause`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: state.timer_id }),
+          signal: AbortSignal.timeout(5000),
+        });
+      }
       localStorage.removeItem('cm_pending_timer_memo');
       return;
     }
