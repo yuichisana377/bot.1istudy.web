@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="5a97f94656";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="d49da53abc";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -4924,7 +4924,22 @@ async function _autoStartStudyTimer(memo, subject) {
       headers: { 'Authorization': 'Bearer ' + session.session_token },
     });
     const state = await stateRes.json();
-    if (!state.ok || state.state !== 'idle') return; // 計測中／休憩中なら何もしない
+    if (!state.ok) return;
+    // ★ 一時停止中（休憩・止め忘れ）なら、CardMakerのプレイをきっかけに再開してその計測に合流する。
+    //   計測中ならそのまま（横取りしない）。
+    if (state.state === 'paused') {
+      markerTs = Date.now();
+      localStorage.setItem('cm_pending_timer_memo', JSON.stringify({ memo, subject: subject || null, ts: markerTs, timer_id: state.timer_id, base_sec: state.accumulated_sec || 0 })); // base_sec=合流前に溜まっていた分（別の科目かもしれないのでこのプレイの記録には含めない）
+      const resRes = await fetch(`${API_BASE}timer_resume`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: state.timer_id }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const resumed = await resRes.json();
+      if (!resumed.ok) { localStorage.removeItem('cm_pending_timer_memo'); return; }
+      return;
+    }
+    if (state.state !== 'idle') return; // 計測中なら何もしない
 
     // ★ 開始リクエストを送る「前」に目印を置く。応答待ちの間に画面を閉じたり戻ったり
     //   しても、片付け側（finishAutoTimerIfPending）が必ずこの目印を見つけられる
@@ -5103,7 +5118,7 @@ async function finishAutoTimerIfPending() {
     })).json();
     if (!paused.ok) return; // 失敗時は何もしない（サーバー側はrunningのまま残る＝データは失われない）
 
-    const mins = Math.floor((paused.accumulated_sec || 0) / 60);
+    const mins = Math.floor(Math.max(0, (paused.accumulated_sec || 0) - (pending.base_sec || 0)) / 60);
     if (mins < 1) {
       // 1分未満は記録の価値が無い（StudyLog側の既存ルールと同じ）ので破棄する
       await fetch(`${API_BASE}timer_stop`, {
