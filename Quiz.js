@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="dd42121d90";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="2107baced6";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1070,7 +1070,11 @@ function renderPlayScreen(room, opts) {
   const revealExtraEl = revealExtraId ? document.getElementById(revealExtraId) : null;
   const qChanged = room.current_q !== renderedQIndex;
   const stateChanged = room.state !== renderedState;
-  if (qChanged) hasAnsweredThisQ = false;
+  if (qChanged) {
+    hasAnsweredThisQ = false;
+    // 小さい端末で本文を下へスクロールしたまま次の問題に進んでも、問題文が見える位置から始める
+    document.querySelectorAll('#screen-host-play .qz-body, #screen-player-play .qz-body').forEach(el => { el.scrollTop = 0; });
+  }
   if (qChanged || stateChanged) closeQuizImgZoom();
   renderedQIndex = room.current_q; renderedState = room.state;
 
