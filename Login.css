@@ -148,3 +148,6 @@
   border-color: var(--accent, var(--accent));
   background: var(--bg-accent-soft, var(--accent-soft));
 }
+
+/* 制作クレジット: 固定レイアウトのページでは文書の流れから外し、高さ・スクロールに影響させない */
+.site-credit { position: fixed; left: 0; right: 0; bottom: calc(2px + env(safe-area-inset-bottom)); padding: 0; font-size: 9px; z-index: 1; }

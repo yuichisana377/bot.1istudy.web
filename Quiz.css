@@ -692,3 +692,6 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-x2{ font-weight:800; font-size:44px; line-height:1; color:#b45309; animation:qzX2 .45s ease-out both; }
 @keyframes qzX2{ from{ transform:scale(.7); opacity:0; } to{ transform:scale(1); opacity:1; } }
 @media (prefers-reduced-motion: reduce){ .qz-x2, .qz-intro-line, #screen-intro.is-bonus .qz-intro-ring{ animation:none !important; } .qz-intro-line{ width:140px; } }
+
+/* 制作クレジット: 固定レイアウトのページでは文書の流れから外し、高さ・スクロールに影響させない */
+.site-credit { position: fixed; left: 0; right: 0; bottom: calc(2px + env(safe-area-inset-bottom)); padding: 0; font-size: 9px; z-index: 1; }
