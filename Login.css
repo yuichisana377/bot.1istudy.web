@@ -148,3 +148,6 @@
   border-color: var(--accent, var(--accent));
   background: var(--bg-accent-soft, var(--accent-soft));
 }
+
+/* 制作クレジット: min-height:100dvh の画面の下端に重ねて、ページを伸ばさない（余計なスクロールを出さない） */
+.site-credit { margin-top: calc(-1 * (34px + env(safe-area-inset-bottom))); }
