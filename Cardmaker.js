@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="ff84559539";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="3164cd51a8";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -4601,14 +4601,12 @@ async function waitForPendingSync(deckId) {
 //   弾かれ、しかも毎回デッキ全体を送るため以後ずっと同期できなくなる。送る前に判定して
 //   原因（画像が多すぎる）を案内する。余裕を見て30MBを上限とする。
 const DECK_BODY_MAX_BYTES = 30 * 1024 * 1024;
-const deckTooLargeWarned = new Set();
 function deckBodyTooLarge(bodyStr) {
   return new Blob([bodyStr]).size > DECK_BODY_MAX_BYTES;
 }
 function warnDeckTooLarge(deckKey) {
-  if (deckTooLargeWarned.has(deckKey)) return; // 背景同期で毎回出さない
-  deckTooLargeWarned.add(deckKey);
-  showBanner('このデッキは画像が多すぎて同期できません（約30MB超）。画像を減らすか、デッキを分けてください', '#fee2e2', '#991b1b', Icons.html('save', {size:15}));
+  // 呼び出し側が false を受けて出す汎用の失敗バナーに上書きされないよう、少し遅らせて出す
+  setTimeout(() => showBanner('このデッキは画像が多すぎて同期できません（約30MB超）。画像を減らすか、デッキを分けてください', '#fee2e2', '#991b1b', Icons.html('save', {size:15})), 150);
 }
 
 // ★ 公開済みデッキの内容をサーバーに反映する共通処理（通知なし）
