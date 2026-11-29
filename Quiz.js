@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="f316c9cacf";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="a81478d816";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -841,9 +841,21 @@ async function submitCreateRoom() {
 function startPolling() {
   stopPolling();
   pollOnce();
-  pollHandle = setInterval(pollOnce, 400);
+  pollHandle = setInterval(pollTick, 400);
   tickHandle = setInterval(tickQuizClocks, 200);
   startQuizRealtime();
+}
+// ★ 追加（2026/11/30）：SSEが生きている間は、定期ポーリングを2秒間隔まで間引く。
+//   参加・回答などの操作に加え、時間経過による状態遷移（出題→正解発表など）もサーバー側の
+//   監視がSSEで即座に全員へ通知するため、SSEが繋がっていれば定期取得は保険で足りる。
+//   SSEが切れている／繋がっていない間は従来どおり400msで取りに行く。
+//   （Cloudflare Functionsの無料枠超過の主因が、このポーリングの大量リクエストだったため）
+let lastPollAt = 0;
+function pollTick() {
+  const sseAlive = sseHandle && sseHandle.readyState === 1; // 1 = OPEN
+  const interval = sseAlive ? 2000 : 400;
+  if (Date.now() - lastPollAt < interval - 50) return;
+  pollOnce();
 }
 function stopPolling() {
   if (pollHandle) clearInterval(pollHandle);
@@ -864,6 +876,7 @@ function stopQuizRealtime() {
 }
 async function pollOnce() {
   if (!roomCode) return;
+  lastPollAt = Date.now();
   const polledCode = roomCode;
   const data = await apiGet('quiz_state', withAuth({ code: roomCode }));
   // ★ 待っている間にホームへ戻る／別ルームへ移った場合、遅れて届いた応答で画面を戻さない
