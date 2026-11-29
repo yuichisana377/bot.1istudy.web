@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="c83cbab56a";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="49231f8a32";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -7045,6 +7045,13 @@ function lbZoomAt(s1, fx, fy) {
     if (lbPtrs.size === 1) { const r = pts()[0]; r.sx = r.x; r.sy = r.y; }
     if (!wasSingle || e.type !== 'pointerup' || lbMoved) return;
     // 動かさずに離した＝タップ
+    // ★ 拡大中でも、画像の外（黒い部分）をタップしたらすぐ閉じる
+    const ir = document.getElementById('img-lightbox-img').getBoundingClientRect();
+    if (e.clientX < ir.left || e.clientX > ir.right || e.clientY < ir.top || e.clientY > ir.bottom) {
+      clearTimeout(lbTapTimer); lbTapTimer = 0; lbLastTap = 0;
+      closeImgLightbox();
+      return;
+    }
     const now = Date.now();
     if (now - lbLastTap < 300) { // ダブルタップ：タップ位置を中心に拡大 ⇄ 元に戻す
       clearTimeout(lbTapTimer); lbTapTimer = 0; lbLastTap = 0;
@@ -7061,6 +7068,12 @@ function lbZoomAt(s1, fx, fy) {
   };
   ov.addEventListener('pointerup', up);
   ov.addEventListener('pointercancel', up);
+  // ★ 右上の閉じるボタン（ピンチ・ドラッグ処理に奪われないよう、ポインタイベントはここで止める）
+  const xb = document.getElementById('img-lightbox-close');
+  if (xb) {
+    ['pointerdown', 'pointerup'].forEach(t => xb.addEventListener(t, e => e.stopPropagation()));
+    xb.addEventListener('click', e => { e.stopPropagation(); closeImgLightbox(); });
+  }
   ov.addEventListener('lostpointercapture', e => { lbPtrs.delete(e.pointerId); if (lbPtrs.size < 2) lbPinchStart = null; });
   // iOSの古いバージョン・ホーム画面アプリでページ全体がピンチ拡大されるのを防ぐ保険
   ['gesturestart', 'gesturechange'].forEach(t => ov.addEventListener(t, e => e.preventDefault(), { passive: false }));
