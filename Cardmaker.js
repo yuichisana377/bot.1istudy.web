@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="ebcfce4192";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="331c786118";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -6990,7 +6990,7 @@ function closeImgLightbox() {
 //   マウス操作ではホイールでも拡大できる。
 let lbScale = 1, lbX = 0, lbY = 0;
 const lbPtrs = new Map();
-let lbPinchStart = null, lbMoved = false, lbLastTap = 0, lbTapTimer = 0;
+let lbPinchStart = null, lbMoved = false, lbLastTap = 0, lbTapTimer = 0, lbCloseOnClick = false;
 function lbClampPan() {
   const ov = document.getElementById('img-lightbox'), img = document.getElementById('img-lightbox-img');
   if (!ov || !img) return;
@@ -7031,7 +7031,7 @@ function lbZoomAt(s1, fx, fy) {
     if (e.isPrimary && lbPtrs.size > 0) lbPtrs.clear(); // 取りこぼした古い指を掃除
     ov.setPointerCapture?.(e.pointerId);
     lbPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-    if (lbPtrs.size === 1) lbMoved = false;
+    if (lbPtrs.size === 1) { lbMoved = false; lbCloseOnClick = false; }
     if (lbPtrs.size === 2) { lbMoved = true; lbPinchStart = { d: dist() || 1, last: mid() }; }
   });
   ov.addEventListener('pointermove', e => {
@@ -7060,7 +7060,8 @@ function lbZoomAt(s1, fx, fy) {
     const ir = document.getElementById('img-lightbox-img').getBoundingClientRect();
     if (e.clientX < ir.left || e.clientX > ir.right || e.clientY < ir.top || e.clientY > ir.bottom) {
       clearTimeout(lbTapTimer); lbTapTimer = 0; lbLastTap = 0;
-      closeImgLightbox();
+      // ★ ここで消すと直後のclickが下の要素へ抜けるので、clickの側で閉じる
+      lbCloseOnClick = true;
       return;
     }
     const now = Date.now();
@@ -7079,6 +7080,7 @@ function lbZoomAt(s1, fx, fy) {
   };
   ov.addEventListener('pointerup', up);
   ov.addEventListener('pointercancel', up);
+  ov.addEventListener('click', e => { if (lbCloseOnClick && e.target === ov) { lbCloseOnClick = false; closeImgLightbox(); } });
   // ★ 右上の閉じるボタン（ピンチ・ドラッグ処理に奪われないよう、ポインタイベントはここで止める）
   const xb = document.getElementById('img-lightbox-close');
   if (xb) {

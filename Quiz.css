@@ -717,7 +717,8 @@ body.qz-order-drag-active{ cursor:grabbing; }
 /* 振り返り：カード全体の表示 */
 .qz-review-item{ cursor:pointer; }
 .qz-review-more{ margin-top:6px; font-size:11px; color:var(--text-secondary); }
-.qz-review-card-ov{ position:fixed; inset:0; z-index:260; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:14px; }
+.qz-review-card-ov{ position:fixed; inset:0; z-index:260; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:60px 14px 14px; }
+.qz-review-card-ov .qz-img-zoom-close{ background:rgba(0,0,0,.6); color:#fff; }
 .qz-review-card{ background:var(--surface,#fff); border-radius:16px; padding:16px; width:100%; max-width:560px; max-height:100%; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
 .qz-review-choice{ padding:10px 12px; margin-top:6px; border-radius:10px; background:rgba(0,0,0,.05); font-size:14px; white-space:pre-wrap; word-break:break-word; }
 .qz-review-choice.is-correct{ background:rgba(22,163,74,.15); font-weight:700; }
