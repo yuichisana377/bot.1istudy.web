@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["PendingDeleteCheck.js"]="1208b57608";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["PendingDeleteCheck.js"]="f316c9cacf";/*@end*/// ============================================================
 //  PendingDeleteCheck.js — 削除依頼のWeb確認（Discord未連携の受け皿）
 //  ─────────────────────────────
 //  作成者本人以外がデッキ／お知らせの削除を依頼すると、通常はDiscord DMで
@@ -17,7 +17,7 @@
 //    textContent/DOM APIで組み立てる（innerHTML+テンプレート文字列は禁止）。
 // ============================================================
 (function () {
-  const PDC_API_BASE = "/api/";
+  const PDC_API_BASE = "https://chiro-ubuntuserver.tail1130ba.ts.net/";
 
   function pdcGetSession() {
     try { return JSON.parse(localStorage.getItem('sl_session')); } catch (e) { return null; }

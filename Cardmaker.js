@@ -1,9 +1,9 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="1208b57608";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="f316c9cacf";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
 
-const API_BASE = "/api/";
+const API_BASE = "https://chiro-ubuntuserver.tail1130ba.ts.net/";
 // ★ 複数サーバー対応：以前は固定値だったが、ログイン（またはサーバーコード）で
 //   この端末に覚えさせたサーバーをlocalStorageの"current_guild"から読む形にした
 //   （Login.js参照）。まだ一度もサーバーが分かっていない端末はLogin.htmlへ誘導する。

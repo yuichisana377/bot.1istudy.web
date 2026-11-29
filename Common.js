@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Common.js"]="1208b57608";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Common.js"]="f316c9cacf";/*@end*/// ============================================================
 //  Common.js — 複数ページで同一だった共通関数（ログインセッション・ドロワー等）
 //  ★ 関数宣言のみ。SESSION_KEY / LOGIN_PATH / prefetchOtherPages は
 //    各ページのJS側で定義されたものを呼び出し時に参照する。
@@ -217,7 +217,7 @@ var __liveEs = {};
 function liveEventSource(guildId) {
   var key = String(guildId);
   if (!__liveEs[key]) {
-    try { __liveEs[key] = new EventSource('/api/events?guild_id=' + encodeURIComponent(key)); }
+    try { __liveEs[key] = new EventSource('https://chiro-ubuntuserver.tail1130ba.ts.net/events?guild_id=' + encodeURIComponent(key)); }
     catch (e) { return null; }          // EventSource非対応でもポーリングだけで動く
   }
   return __liveEs[key];

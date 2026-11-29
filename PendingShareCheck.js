@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["PendingShareCheck.js"]="1208b57608";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["PendingShareCheck.js"]="f316c9cacf";/*@end*/// ============================================================
 //  PendingShareCheck.js — 共有リンク発行依頼のWeb確認（Discord未連携の受け皿）
 //  ─────────────────────────────
 //  CardMakerのデッキ作成者本人以外が「共有リンクを作りたい」と依頼すると、
@@ -18,7 +18,7 @@
 //    textContent/DOM APIで組み立てる（innerHTML+テンプレート文字列は禁止）。
 // ============================================================
 (function () {
-  const PSC_API_BASE = "/api/";
+  const PSC_API_BASE = "https://chiro-ubuntuserver.tail1130ba.ts.net/";
 
   function pscGetSession() {
     try { return JSON.parse(localStorage.getItem('sl_session')); } catch (e) { return null; }

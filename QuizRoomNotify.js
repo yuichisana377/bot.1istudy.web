@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["QuizRoomNotify.js"]="1208b57608";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["QuizRoomNotify.js"]="f316c9cacf";/*@end*/// ============================================================
 //  QuizRoomNotify.js — 「みんなでクイズ」の開催中ルーム通知
 //  ─────────────────────────────
 //  ページを開いた時点で、参加できるクイズ部屋（待機中＝lobby、または
@@ -28,7 +28,7 @@
 //    startRealtimeUpdates()と同じ設計思想）。
 // ============================================================
 (function () {
-  const QRN_API_BASE = "/api/";
+  const QRN_API_BASE = "https://chiro-ubuntuserver.tail1130ba.ts.net/";
   const QRN_DISMISS_KEY = 'qrn_dismissed_codes';
 
   function qrnGetSession() {

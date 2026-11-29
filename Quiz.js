@@ -1,10 +1,10 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="1208b57608";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="f316c9cacf";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
 // ============================================================
 
-const API_BASE = "/api/";
+const API_BASE = "https://chiro-ubuntuserver.tail1130ba.ts.net/";
 // ★ 複数サーバー対応：以前は固定値だったが、ログイン（またはサーバーコード）で
 //   この端末に覚えさせたサーバーをlocalStorageの"current_guild"から読む形にした
 //   （Login.js参照）。まだ一度もサーバーが分かっていない端末はLogin.htmlへ誘導する。
