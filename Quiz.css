@@ -695,3 +695,19 @@ body.qz-order-drag-active{ cursor:grabbing; }
 
 /* 制作クレジット: min-height:100dvh の画面の下端に重ねて、ページを伸ばさない（余計なスクロールを出さない） */
 .site-credit { margin-top: calc(-1 * (34px + env(safe-area-inset-bottom))); }
+
+/* 長押しで掴める状態になったことを知らせる */
+.qz-order-chip.qz-order-armed{ transform:scale(1.04); box-shadow:0 4px 14px rgba(0,0,0,.18); }
+
+/* 正解発表中：選択肢を薄くして、押された割合を左からの棒グラフで見せる */
+.qz-choice-a{--c:var(--choice-a)} .qz-choice-b{--c:var(--choice-b)} .qz-choice-c{--c:var(--choice-c)} .qz-choice-d{--c:var(--choice-d)} .qz-choice-e{--c:#7c3aed}
+@supports (background:color-mix(in srgb, red 50%, white)){
+.qz-choice-btn.qz-bar{ isolation:isolate; overflow:hidden; background:color-mix(in srgb, var(--c) 20%, #fff); color:#1f2937; }
+.qz-choice-btn.qz-bar.qz-dim{ opacity:1; filter:none; }
+.qz-choice-btn.qz-bar::before{ background:var(--c); }
+.qz-bar-fill{ position:absolute; left:0; top:0; bottom:0; z-index:-1; background:color-mix(in srgb, var(--c) 55%, #fff); transition:width .6s ease; pointer-events:none; }
+.qz-bar-pct{ position:absolute; right:10px; bottom:6px; font-size:12px; font-weight:800; color:#1f2937; }
+.qz-choice-btn.qz-bar{ padding-bottom:30px; }
+.qz-choice-c.qz-bar::before{ background:rgba(0,0,0,.7); }
+}
+.qz-order-chip.qz-order-armed:active:not(:disabled){ transform:scale(1.04); }

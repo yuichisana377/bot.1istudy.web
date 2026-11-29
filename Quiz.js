@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="f4c862ccd2";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="568584b182";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1141,6 +1141,20 @@ function renderPlayScreen(room, opts) {
     const picked = yourAnswer === i;
     btn.disabled = answered || revealed;
     btn.classList.toggle('qz-picked', picked);
+    // ★ 正解発表中は、押された割合を左からの棒グラフで見せる（誰が押したかは出さない）
+    const pcts = revealed && Array.isArray(room.choice_percents) ? room.choice_percents : null;
+    btn.classList.toggle('qz-bar', !!pcts);
+    let barEl = btn.querySelector(':scope > .qz-bar-fill');
+    let lblEl = btn.querySelector(':scope > .qz-bar-pct');
+    if (pcts) {
+      if (!barEl) { barEl = document.createElement('span'); barEl.className = 'qz-bar-fill'; btn.appendChild(barEl); }
+      if (!lblEl) { lblEl = document.createElement('span'); lblEl.className = 'qz-bar-pct'; btn.appendChild(lblEl); }
+      if (!barEl.dataset.set) { barEl.dataset.set = '1'; barEl.style.width = '0%'; const w = (pcts[i] || 0) + '%'; requestAnimationFrame(() => requestAnimationFrame(() => { barEl.style.width = w; })); }
+      lblEl.textContent = (pcts[i] || 0) + '%';
+    } else {
+      if (barEl) barEl.remove();
+      if (lblEl) lblEl.remove();
+    }
     if (revealed) {
       const isCorrect = i === room.question.correct_index;
       btn.classList.toggle('qz-correct-flash', isCorrect);
@@ -1595,6 +1609,10 @@ function attachOrderDrag(chip, id, from, area, getPickCount) {
     const sx = e.clientX, sy = e.clientY, pid0 = e.pointerId, key0 = orderPickState.key;
     let scrollTimer = null, cleanupTm = () => {};
     let dragging = false, ghost = null, mark = null, insertAt = -1;
+    // ★ 解答欄が内部スクロールになる（項目が多い）ときのタッチは、少し長押ししてから掴む。長押し前に動かしたら今まで通りスクロール
+    const needHold = e.pointerType !== 'mouse' && !!chip.closest('.qz-order-scroll.is-overflowing');
+    let armed = !needHold, holdTimer = null;
+    if (needHold) holdTimer = setTimeout(() => { armed = true; chip.classList.add('qz-order-armed'); try { navigator.vibrate && navigator.vibrate(15); } catch (e2) {} }, 250);
     const wrapOf = (c) => c.closest('.qz-order-li') || c;
     const cells = () => Array.from(area.children).filter(n => n.dataset && n.dataset.pid != null && String(n.dataset.pid) !== String(id));
     const inArea = (x, y) => { const r = area.getBoundingClientRect(); return x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12; };
@@ -1616,8 +1634,14 @@ function attachOrderDrag(chip, id, from, area, getPickCount) {
       const dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!dragging) {
         if (Math.hypot(dx, dy) < 8) return;
-        // ★ 指（タッチ）で縦方向に動かし始めたら、ドラッグではなく画面のスクロールとして扱う（横に動かしたときだけドラッグ）
-        if (ev.pointerType !== 'mouse' && Math.abs(dy) > Math.abs(dx) && chip.closest('.qz-order-scroll.is-overflowing')) { finish(ev, true); return; }
+        // ★ 長押しが済む前に動かしたら、ドラッグではなくスクロールとして扱う
+        if (!armed) {
+          // 動かした後に指を離しても、タップ扱い（項目の追加/削除）にしない
+          const stop0 = (c) => { c.stopImmediatePropagation(); c.preventDefault(); };
+          chip.addEventListener('click', stop0, { capture: true, once: true });
+          setTimeout(() => chip.removeEventListener('click', stop0, { capture: true }), 400);
+          finish(ev, true); return;
+        }
         dragging = true;
         ghost = chip.cloneNode(true);
         ghost.classList.add('qz-order-ghost');
@@ -1647,6 +1671,8 @@ function attachOrderDrag(chip, id, from, area, getPickCount) {
       document.removeEventListener('pointercancel', onCancel);
       cleanupTm();
       clearInterval(scrollTimer);
+      clearTimeout(holdTimer);
+      chip.classList.remove('qz-order-armed');
       if (!dragging) return; // タップ → 通常のclickに任せる
       clearMark();
       ghost.remove();
@@ -1670,7 +1696,7 @@ function attachOrderDrag(chip, id, from, area, getPickCount) {
     const onUp = (ev) => { if (ev.pointerId === pid0) finish(ev, false); };
     const onCancel = (ev) => { if (ev.pointerId === pid0) finish(ev, true); };
     // ドラッグ開始後にブラウザが縦スクロールを始めてpointercancelになるのを防ぐ
-    const tm = (te) => { if (dragging) te.preventDefault(); };
+    const tm = (te) => { if (dragging || armed) te.preventDefault(); };
     document.addEventListener('touchmove', tm, { passive: false });
     cleanupTm = () => document.removeEventListener('touchmove', tm);
     document.addEventListener('pointermove', onMove, { passive: false });
