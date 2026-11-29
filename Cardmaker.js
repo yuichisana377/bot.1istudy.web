@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="7a01f6e02d";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="ffa8784e58";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -6451,7 +6451,8 @@ function renderStudyCard() {
   document.getElementById('study-prev-pre').disabled = studyIdx === 0;
   document.getElementById('study-next').innerHTML = studyIdx === studyCards.length-1 ? ('完了 ' + Icons.html('check', {size:14})) : '次へ →';
   updateUnsureBtn();
-  refreshCardComments(); // ★ 追加（2026/11/29）：このカードのコメントを右下に表示する
+  { const _st = document.querySelector('#screen-study .study-top'); if (_st) _st.scrollTop = 0; } // 前のカードでスクロールしたまま次へ進んでも問題文の先頭から表示する
+  refreshCardComments(); // ★ 追加（2026/11/29）：このカードのコメントを問題の下に表示する
   saveStudyProgress(); // ★ カードを表示するたびに現在位置を保存し、次回「続きから」を出せるようにする
 }
 
@@ -6599,6 +6600,7 @@ function syncCardCommentComposer() {
   const _e = cardCommentsCtx && cardCommentsCache[cardCommentsCtx.filename];
   const _n = _e ? (_e.map[cardCommentsCtx.key] || []).length : 0;
   document.getElementById('cm-comments').style.display = (canPost && _n) ? '' : 'none';
+  if (canPost && _n) { const _l = document.getElementById('cm-comments-list'); if (_l) _l.scrollTop = _l.scrollHeight; } // 表示した直後に最新が見える位置へ
 }
 
 function applyCardComments(ctx, list) {
