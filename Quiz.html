@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="be500f9f91">
-<script src="/Version.js?v=be500f9f91"></script>
+<meta name="app-version" content="86450640a3">
+<script src="/Version.js?v=86450640a3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>みんなでクイズ</title>
 <!-- ★ CardMakerと見た目を揃えるため、独自のGoogle Fontsは使わず
      共通スタイル（Style.css）をCardmaker.htmlと同じ順序で読み込む -->
-<link rel="stylesheet" href="/Style.css?v=be500f9f91">
-<link rel="stylesheet" href="Quiz.css?v=be500f9f91">
+<link rel="stylesheet" href="/Style.css?v=86450640a3">
+<link rel="stylesheet" href="Quiz.css?v=86450640a3">
 </head>
 <body>
 <div id="js-fail-fallback" style="position:fixed;inset:0;z-index:999999;background:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:sans-serif;">
@@ -284,6 +284,7 @@ window.addEventListener('error', function (e) {
     <button class="qz-icon-btn" onclick="confirmQuitHost()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-3px;flex-shrink:0" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
   </header>
   <div class="qz-body qz-body-center">
+    <div class="qz-info-box" id="hl-info"></div>
     <p class="qz-label">参加者は「参加する」からこのクイズを選べます</p>
     <!-- ★ 追加：参加URL（ログイン済みならそのまま参加、未ログインならニックネームだけで参加できる） -->
     <p class="qz-hint">またはこのURLを送ってください（ログインしていない人もニックネームだけで参加できます）</p>
@@ -406,6 +407,7 @@ window.addEventListener('error', function (e) {
     <!-- ★ 修正：絵文字（⏳）はOSによって見た目が違いすぎる（自作アイコン方針に合わせて置き換え、ゆっくり明滅させる） -->
     <div class="qz-waiting-anim"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M12 6V3.5"/><circle cx="12" cy="14" r="7.5"/><path d="M12 14V10"/><path d="M17.5 8.2 19 6.8"/></svg></div>
     <p class="qz-label" id="pl-status">ホストが開始するのを待っています…</p>
+    <div class="qz-info-box" id="pl-info"></div>
     <p class="qz-hint">友だちを誘うときはこのURLを送れます</p>
     <div class="qz-share-row">
       <button class="qz-cta" id="pl-copy-btn" type="button" onclick="copyJoinUrl('pl-copy-btn')">参加URLをコピー</button>
@@ -437,6 +439,7 @@ window.addEventListener('error', function (e) {
     <p class="qz-waiting-note" id="pp-waiting-note" style="display:none">ほかの人の解答を待っています…</p>
     <!-- ★ 追加：途中参加でこの問題はまだ見学中の人向け（Quiz.js renderPlayScreen の spectating 分岐） -->
     <p class="qz-waiting-note" id="pp-spectate-note" style="display:none">待機中…（次の問題から参加します）</p>
+    <div class="qz-info-box" id="pp-info" style="display:none"></div>
     <!-- ★ 追加：正解発表中、ホストと同じ「一番早く正解した人」「ミニ順位表」を参加者にも見せる -->
     <div class="qz-reveal-panel" id="pp-reveal" style="display:none">
       <div class="qz-reveal-extra" id="pp-reveal-extra" style="display:none"></div>
@@ -459,13 +462,13 @@ window.addEventListener('error', function (e) {
   </div>
 </div>
 
-<script src="/Icons.js?v=be500f9f91"></script>
-<script src="/SwipeGuard.js?v=be500f9f91"></script>
-<script src="/Dialog.js?v=be500f9f91"></script>
-<script src="/Dropdown.js?v=be500f9f91"></script>
-<script src="/Common.js?v=be500f9f91"></script>
-<script src="QuizFx.js?v=be500f9f91"></script>
-<script src="Quiz.js?v=be500f9f91"></script>
+<script src="/Icons.js?v=86450640a3"></script>
+<script src="/SwipeGuard.js?v=86450640a3"></script>
+<script src="/Dialog.js?v=86450640a3"></script>
+<script src="/Dropdown.js?v=86450640a3"></script>
+<script src="/Common.js?v=86450640a3"></script>
+<script src="QuizFx.js?v=86450640a3"></script>
+<script src="Quiz.js?v=86450640a3"></script>
 <div class="site-credit">Made with Claude (Anthropic)</div>
 </body>
 </html>

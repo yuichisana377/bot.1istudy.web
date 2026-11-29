@@ -736,3 +736,8 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-next-btn:active:not(:disabled){ transform:scale(.97); }
 .qz-next-fill{ position:absolute; top:0; bottom:0; right:0; width:0; background:rgba(255,255,255,.38); pointer-events:none; }
 .qz-next-label{ position:relative; }
+.qz-info-box{ width:100%; max-width:420px; margin:0 auto 12px; padding:10px 14px; border-radius:12px; background:rgba(255,255,255,.7); border:1px solid rgba(0,0,0,.08); font-size:13px; }
+.qz-info-row{ display:flex; justify-content:space-between; gap:12px; padding:3px 0; }
+.qz-info-k{ color:#64748b; flex-shrink:0; }
+.qz-info-v{ font-weight:600; text-align:right; word-break:break-all; }
+.qz-info-box:empty{ display:none; }

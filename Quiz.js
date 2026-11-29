@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="be500f9f91";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="86450640a3";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -958,7 +958,29 @@ function renderIntro(room) {
   }
 }
 
+// ★ 追加：クイズの概要（対象デッキ・制限時間・ボーナス・漢字書き取り）を待機画面に出す
+function renderInfoBox(el, room) {
+  const i = room.info;
+  if (!el || !i) return;
+  el.textContent = '';
+  const rows = [];
+  if (i.deck_names && i.deck_names.length) rows.push(['対象デッキ', i.deck_names.join('、')]);
+  rows.push(['問題数', i.total_questions + '問']);
+  rows.push(['制限時間', '1問 ' + i.time_limit_sec + '秒']);
+  rows.push(['ボーナス問題', i.bonus_count > 0 ? i.bonus_count + '問（得点2倍）' : 'なし']);
+  if (i.kanji_count > 0) rows.push(['漢字の書き取り', i.kanji_count + '問']);
+  for (const [k, v] of rows) {
+    const row = document.createElement('div');
+    row.className = 'qz-info-row';
+    const kk = document.createElement('span'); kk.className = 'qz-info-k'; kk.textContent = k;
+    const vv = document.createElement('span'); vv.className = 'qz-info-v'; vv.textContent = v;
+    row.append(kk, vv);
+    el.appendChild(row);
+  }
+}
+
 function renderLobby(room) {
+  renderInfoBox(document.getElementById(isHost ? 'hl-info' : 'pl-info'), room);
   const screenId = isHost ? 'host-lobby' : 'player-lobby';
   showScreenQ(screenId);
   const titleEl = document.getElementById(isHost ? 'hl-title' : 'pl-title');
@@ -1055,6 +1077,7 @@ function renderPlayScreen(room, opts) {
   const spectateNote = spectateNoteId ? document.getElementById(spectateNoteId) : null;
   if (room.spectating) {
     if (spectateNote) spectateNote.style.display = '';
+    { const ib = document.getElementById('pp-info'); if (ib) { ib.style.display = ''; renderInfoBox(ib, room); } }
     document.getElementById(questionId).textContent = '';
     document.getElementById(choicesId).innerHTML = '';
     document.getElementById(choicesId).dataset.built = '';
@@ -1073,6 +1096,7 @@ function renderPlayScreen(room, opts) {
     return;
   }
   if (spectateNote) spectateNote.style.display = 'none';
+  { const ib = document.getElementById('pp-info'); if (ib) ib.style.display = 'none'; }
 
   document.getElementById(questionId).textContent = room.question.question;
   document.getElementById(answeredCountId).textContent = `${room.answered_count} / ${room.total_players} 人が回答`;
