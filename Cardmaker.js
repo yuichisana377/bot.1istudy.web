@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="331c786118";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="75bcd18728";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -6572,7 +6572,7 @@ function renderCardComments(list) {
   else if (cardCommentsExpanded && list.length > CARD_COMMENT_VISIBLE) { moreBtn.textContent = '閉じる'; moreBtn.style.display = ''; }
   else moreBtn.style.display = 'none';
   // ★ カンニング防止：解答・解説を表示するまでは、コメントも見せない
-  wrap.style.display = (cardCommentsCtx && isStudyAnswerShown()) ? '' : 'none';
+  wrap.style.display = (cardCommentsCtx && isStudyAnswerShown() && list.length) ? '' : 'none';
   if (cardCommentsExpanded) listEl.scrollTop = listEl.scrollHeight;
 }
 
@@ -6595,7 +6595,9 @@ function syncCardCommentComposer() {
   const canPost = !!cardCommentsCtx && isStudyAnswerShown();
   composer.style.display = canPost ? '' : 'none';
   document.getElementById('cm-comments').classList.toggle('pop', canPost);
-  document.getElementById('cm-comments').style.display = canPost ? '' : 'none';
+  const _e = cardCommentsCtx && cardCommentsCache[cardCommentsCtx.filename];
+  const _n = _e ? (_e.map[cardCommentsCtx.key] || []).length : 0;
+  document.getElementById('cm-comments').style.display = (canPost && _n) ? '' : 'none';
 }
 
 function applyCardComments(ctx, list) {

@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="331c786118">
-<script src="/Version.js?v=331c786118"></script>
+<meta name="app-version" content="75bcd18728">
+<script src="/Version.js?v=75bcd18728"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>CardMaker — 学生勉強会web</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/Style.css?v=331c786118">
-<link rel="stylesheet" href="/Cardmaker.css?v=331c786118">
+<link rel="stylesheet" href="/Style.css?v=75bcd18728">
+<link rel="stylesheet" href="/Cardmaker.css?v=75bcd18728">
 <!-- ★ 追加：数式（分数・ルートなど）をきれいに表示するためのKaTeX -->
 <!-- ★ 更新（2026/08/20）：0.16.11に出力エスケープ不備の既知脆弱性（Snyk:
      SNYK-JS-KATEX-8647963, Medium）があったため0.16.21以降へ更新。
@@ -447,12 +447,6 @@ window.addEventListener('error', function (e) {
       <div class="cm-comments" id="cm-comments" style="display:none">
         <button type="button" class="cm-comments-more" id="cm-comments-more" style="display:none" onclick="toggleCardCommentsAll()"></button>
         <div class="cm-comments-list" id="cm-comments-list"></div>
-        <div class="cm-comments-composer" id="cm-comments-composer" style="display:none">
-          <input type="text" id="cm-comments-input" maxlength="100" autocomplete="off"
-                 placeholder="このカードにひとこと…（全員に見えます）"
-                 onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitCardComment();}">
-          <button type="button" class="btn btn-blue" id="cm-comments-send" onclick="submitCardComment()">送信</button>
-        </div>
       </div>
       <!-- ★ 追加：手書きで答えるモード（漢字デッキ等）の時だけ表示する手書きパッド。
            書いた文字は文字認識して、すぐ下の解答入力欄へ自動で入力する（Cardmaker-handwriting.js） -->
@@ -499,6 +493,13 @@ window.addEventListener('error', function (e) {
       </div>
       <!-- 答えを見た後：前へ / わからない / 次へ -->
       <div class="study-nav" id="study-nav" style="display:none">
+        <!-- ★ コメント投稿欄は「次へ」の真上（解答表示中だけ。Cardmaker.js 参照） -->
+        <div class="cm-comments-composer" style="flex:0 0 100%;display:none" id="cm-comments-composer">
+          <input type="text" id="cm-comments-input" maxlength="100" autocomplete="off"
+                 placeholder="このカードにひとこと…（全員に見えます）"
+                 onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitCardComment();}">
+          <button type="button" class="btn btn-blue" id="cm-comments-send" onclick="submitCardComment()">送信</button>
+        </div>
         <button class="btn btn-ghost" id="study-prev" onclick="studyMove(-1)" disabled>← 前へ</button>
         <button class="unsure-btn" id="unsure-btn" onclick="toggleUnsure()">？ わからない</button>
         <button class="btn btn-blue"  id="study-next" onclick="studyMove(1)">次へ →</button>
@@ -872,13 +873,13 @@ window.addEventListener('error', function (e) {
   <button type="button" class="img-lightbox-close" id="img-lightbox-close" aria-label="閉じる">✕</button>
 </div>
 
-<script src="/Icons.js?v=331c786118"></script>
-<script src="/SwipeGuard.js?v=331c786118"></script>
-<script src="/Dropdown.js?v=331c786118"></script>
-<script src="/Common.js?v=331c786118"></script>
-<script src="/Cardmaker.js?v=331c786118"></script>
-<script src="/PendingDeleteCheck.js?v=331c786118"></script>
-<script src="/PendingShareCheck.js?v=331c786118"></script>
-<script src="/QuizRoomNotify.js?v=331c786118"></script>
+<script src="/Icons.js?v=75bcd18728"></script>
+<script src="/SwipeGuard.js?v=75bcd18728"></script>
+<script src="/Dropdown.js?v=75bcd18728"></script>
+<script src="/Common.js?v=75bcd18728"></script>
+<script src="/Cardmaker.js?v=75bcd18728"></script>
+<script src="/PendingDeleteCheck.js?v=75bcd18728"></script>
+<script src="/PendingShareCheck.js?v=75bcd18728"></script>
+<script src="/QuizRoomNotify.js?v=75bcd18728"></script>
 </body>
 </html>

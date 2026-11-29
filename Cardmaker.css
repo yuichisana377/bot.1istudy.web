@@ -696,7 +696,7 @@ html, body {
 }
 .expl-text { font-size: 14px; color: var(--text-secondary); line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 .study-nav {
-  display: flex; gap: .5rem;
+  display: flex; flex-wrap: wrap; gap: .5rem;
   padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom, 0px) + 12px);
   background: var(--surface);
   border-top: 1px solid var(--border);
