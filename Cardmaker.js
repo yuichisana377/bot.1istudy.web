@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="97cfde44af";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="1208b57608";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -5226,7 +5226,7 @@ async function openFolderPlayMode(folderId) {
   setIconText(document.getElementById('play-mode-deck-name'), folder ? Icons.cmHtml('folder', {size:15}) : '', folder ? folder.name : 'フォルダ');
   setPlayModeDesc(folder ? folder.description : null); // ★ 追加：フォルダの説明があれば表示する
 
-  const allCount = folderPlayDecks.reduce((s, d) => s + d.cards.length, 0);
+  const allCount = folderPlayDecks.reduce((s, d) => { const h = getHiddenSet(d.id); return s + d.cards.filter(c => !h.has(cardKey(c))).length; }, 0);
   document.getElementById('play-mode-all-sub').textContent = `${allCount} 問`;
   syncOrderModeRow(folderPlayDecks.flatMap(d => d.cards));
 
@@ -5355,7 +5355,7 @@ async function openPlayMode(deckId) {
   }
   document.getElementById('play-mode-deck-name').textContent = deck.name;
   setPlayModeDesc(deck.description); // ★ 追加：デッキの説明があれば表示する
-  document.getElementById('play-mode-all-sub').textContent = `${deck.cards.length} 問`;
+  document.getElementById('play-mode-all-sub').textContent = `${deck.cards.filter(c => !getHiddenSet(deckId).has(cardKey(c))).length} 問`;
   syncOrderModeRow(deck.cards);
   const unsure = getUnsureSet(deckId);
   const hidSet = getHiddenSet(deckId);
@@ -5551,9 +5551,19 @@ async function startStudyMode(mode, skipSettingsCheck) {
     const byKey = new Map(pool.map(c => [cardKey(c), c]));
     // ★ order は保存時点の並び順（シャッフル済みならその並び）をそのまま記録しているので、
     //   ここで単純にキーから引き直すだけで、シャッフルした状態のまま正しく再開できる。
-    studyCards = saved.order.map(k => byKey.get(k)).filter(Boolean).filter(c => !isCardHidden(c));
-    if (!studyCards.length) return; // カードが全部消えていた場合は何もしない
-    studyIdx = Math.min(saved.idx, studyCards.length - 1);
+    const orderedAll = saved.order.map(k => byKey.get(k)).filter(Boolean);
+    studyCards = orderedAll.filter(c => !isCardHidden(c));
+    if (!studyCards.length) {
+      // カードが全部消えた、または全部自分で非表示にしている場合
+      await showCmAlert({ title: '出題できるカードがありません', desc: 'すべてのカードが非表示になっているか、削除されています。一覧で見るから非表示を解除してください。' });
+      return;
+    }
+    // 非表示で除外したぶん位置がずれないよう、再開位置は「元の位置以降で最初に残っているカード」に合わせる
+    {
+      const keep = new Set(studyCards.map(cardKey));
+      let at = orderedAll.findIndex((c, i) => i >= saved.idx && keep.has(cardKey(c)));
+      studyIdx = at >= 0 ? studyCards.findIndex(c => cardKey(c) === cardKey(orderedAll[at])) : studyCards.length - 1;
+    }
     // ★ 追加：正誤の記録は「今も採点対象（選択式・並び替え）として残っているカード」の分だけにする
     //   （中断中にカードが消えた・通常カードへ種別が変わった場合に、スコアの母数とずれないように）。
     const gradedKeys = new Set(studyCards.filter(isGradedCard).map(cardKey));
@@ -5589,10 +5599,10 @@ async function startStudyMode(mode, skipSettingsCheck) {
       }
       studyBaseTitle = deck.name;
     }
-    if (studyIsQuizDeck && !studyCards.length) {
+    if (!studyCards.length) {
       await showCmAlert(mode === 'unsure'
-        ? { title: 'わからないカードはありません', desc: '「わからない」マークが付いた問題がまだありません。' }
-        : { title: '問題がありません', desc: 'このデッキにはまだ問題がありません。' });
+        ? { title: 'わからないカードはありません', desc: '「わからない」マークが付いた問題がまだありません（非表示のカードは除きます）。' }
+        : { title: '出題できるカードがありません', desc: '問題がまだ無いか、すべて非表示になっています。' });
       return;
     }
     studyIdx = 0;
