@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="4640177251";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="ac32bf8b43";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1455,11 +1455,29 @@ function tickQuizClocks() {
   document.querySelectorAll('.qz-next-btn[data-started-at]').forEach(b => {
     const started = Number(b.dataset.startedAt) * 1000, limit = Number(b.dataset.limit) * 1000;
     if (!started || b.dataset.limit === '') return;
-    const pct = limit > 0 ? Math.min(100, Math.max(0, (serverNow - started) / limit * 100)) : 100;
-    b.firstElementChild.style.width = pct + '%';
+    // 幅の更新は下の requestAnimationFrame ループ（qzNextFillLoop）が滑らかに追従させる
+    b.dataset.targetPct = limit > 0 ? Math.min(100, Math.max(0, (serverNow - started) / limit * 100)) : 100;
   });
   tickCountdownNum(serverNow);
 }
+
+// ★ 次へボタンの薄色は毎フレーム（rAF）で動かす。誰かが「次へ」を押すと残り時間が
+//   一気に縮み目標値がジャンプするので、表示値は目標へ指数的に近づけて急な飛びを避ける
+//   （戻りはしない）。
+function qzNextFillLoop() {
+  document.querySelectorAll('.qz-next-btn[data-target-pct]').forEach(b => {
+    const fill = b.firstElementChild;
+    if (!fill) return;
+    const target = Number(b.dataset.targetPct);
+    let cur = Number(b.dataset.curPct);
+    if (!isFinite(cur) || b.dataset.curFor !== b.dataset.startedAt) { cur = 0; b.dataset.curFor = b.dataset.startedAt; }
+    if (target > cur) cur = Math.min(target, cur + (target - cur) * 0.18 + 0.05);
+    b.dataset.curPct = String(cur);
+    fill.style.width = cur.toFixed(2) + '%';
+  });
+  requestAnimationFrame(qzNextFillLoop);
+}
+requestAnimationFrame(qzNextFillLoop);
 
 let lastCountdownShown = null; // ★ 追加：直前に表示した数字（変わった時だけポップ演出を出し直すため）
 function tickCountdownNum(serverNow) {
