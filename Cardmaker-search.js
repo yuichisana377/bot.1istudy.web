@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-search.js"]="e4e7c3dfbf";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-search.js"]="f0f644342d";/*@end*/// ============================================================
 //  Cardmaker-search.js — CardMaker「単語検索」機能（遅延読み込みチャンク）
 //  ─────────────────────────────────────────────
 //  ★ Cardmaker.js から分離。一覧画面の初期表示には不要な機能なので、

@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["StudyLog.js"]="e4e7c3dfbf";/*@end*/// ============================================================ 754
+/*@ver*/(window.__jsVer=window.__jsVer||{})["StudyLog.js"]="f0f644342d";/*@end*/// ============================================================ 754
 //  StudyLog.js — 勉強ログ専用スクリプト
 //  ポイントは GitHub (points_{guild_id}.json) でサーバー管理
 //  → 累計ポイントはヘッダーバッジに表示
@@ -1077,7 +1077,7 @@ function renderLogs() {
   if (!myLogs.length) {
     el.innerHTML = '<div class="empty-msg">まだ記録がありません</div>'; return;
   }
-  el.innerHTML = myLogs.slice().reverse().map(function(l) {
+  el.innerHTML = collapseLogItems("log-list", myLogs.slice().reverse().map(function(l) {
     return '<div class="sl-log-item">' +
       '<div class="sl-log-header">' +
         '<span class="sl-log-subject">' + esc(l.subject) + '</span>' +
@@ -1089,8 +1089,31 @@ function renderLogs() {
       '<div class="sl-log-meta">' + l.date + ' · ' + esc(l.nickname) + '</div>' +
       (l.memo ? '<div class="sl-log-memo">' + esc(l.memo) + '</div>' : '') +
     '</div>';
-  }).join("");
+  }));
 }
+
+// ★ ログ一覧は先頭LOG_VISIBLE_COUNT件だけ表示し、残りは折りたたむ（開閉状態は再描画しても保持）
+var LOG_VISIBLE_COUNT = 6;
+var logExpanded = {};
+function collapseLogItems(listId, items) {
+  if (items.length <= LOG_VISIBLE_COUNT) return items.join("");
+  var open = !!logExpanded[listId];
+  var rest = items.length - LOG_VISIBLE_COUNT;
+  return items.slice(0, LOG_VISIBLE_COUNT).join("") +
+    '<div class="sl-log-more"' + (open ? '' : ' hidden') + '>' + items.slice(LOG_VISIBLE_COUNT).join("") + '</div>' +
+    '<button type="button" class="sl-log-more-btn" data-list-id="' + listId + '" data-rest="' + rest + '" aria-expanded="' + open + '">' +
+      (open ? '閉じる' : 'さらに' + rest + '件を表示') + '</button>';
+}
+document.addEventListener("click", function(e) {
+  var btn = e.target.closest(".sl-log-more-btn");
+  if (!btn) return;
+  var id = btn.dataset.listId;
+  logExpanded[id] = !logExpanded[id];
+  var more = btn.previousElementSibling;
+  if (more) more.hidden = !logExpanded[id];
+  btn.setAttribute("aria-expanded", String(!!logExpanded[id]));
+  btn.textContent = logExpanded[id] ? '閉じる' : 'さらに' + btn.dataset.rest + '件を表示';
+});
 
 // ★ 記録一覧のクリックをイベント委譲で処理する（一度だけ登録すればOK。
 //   課題リストのinitTaskListEventsと同じ考え方）
@@ -1197,7 +1220,7 @@ function renderEveryone(wl, totMin) {
   if (!logs.length) {
     el.innerHTML = '<div class="empty-msg">まだ記録がありません</div>'; return;
   }
-  el.innerHTML = logs.slice().reverse().map(function(l) {
+  el.innerHTML = collapseLogItems("everyone-log-list", logs.slice().reverse().map(function(l) {
     return '<div class="sl-log-item">' +
       '<div class="sl-log-header">' +
         '<span class="sl-log-subject">' + esc(l.subject) + '</span>' +
@@ -1206,7 +1229,7 @@ function renderEveryone(wl, totMin) {
       '<div class="sl-log-meta">' + l.date + ' · ' + esc(l.nickname) + '</div>' +
       (l.memo ? '<div class="sl-log-memo">' + esc(l.memo) + '</div>' : '') +
     '</div>';
-  }).join("");
+  }));
 }
 
 // ── 課題一覧 ──────────────────────────────────────────
