@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="568584b182";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="5cba8caf03";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1148,9 +1148,7 @@ function renderPlayScreen(room, opts) {
     let lblEl = btn.querySelector(':scope > .qz-bar-pct');
     if (pcts) {
       if (!barEl) { barEl = document.createElement('span'); barEl.className = 'qz-bar-fill'; btn.appendChild(barEl); }
-      if (!lblEl) { lblEl = document.createElement('span'); lblEl.className = 'qz-bar-pct'; btn.appendChild(lblEl); }
       if (!barEl.dataset.set) { barEl.dataset.set = '1'; barEl.style.width = '0%'; const w = (pcts[i] || 0) + '%'; requestAnimationFrame(() => requestAnimationFrame(() => { barEl.style.width = w; })); }
-      lblEl.textContent = (pcts[i] || 0) + '%';
     } else {
       if (barEl) barEl.remove();
       if (lblEl) lblEl.remove();
@@ -1770,7 +1768,15 @@ function openQuizImgZoom(src) {
   im.src = src;
   im.draggable = false;
   ov.appendChild(im);
+  // ★ 右上の閉じるボタン（拡大中でも閉じられる）
+  const xb = document.createElement('button');
+  xb.type = 'button'; xb.className = 'qz-img-zoom-close'; xb.setAttribute('aria-label', '閉じる'); xb.textContent = '✕';
+  xb.addEventListener('pointerdown', e => e.stopPropagation());
+  xb.addEventListener('pointerup', e => e.stopPropagation());
+  xb.addEventListener('click', e => { e.stopPropagation(); ov.remove(); });
+  ov.appendChild(xb);
   document.body.appendChild(ov);
+  let downOnBg = false;
   // 2本指のピンチで拡大縮小、拡大中は1本指（またはピンチ中の移動）でドラッグ。
   // 動かさずに離したタップだけを「閉じる」操作として扱う（拡大中は閉じない）。
   let scale = 1, tx = 0, ty = 0;
@@ -1786,7 +1792,7 @@ function openQuizImgZoom(src) {
   ov.addEventListener('pointerdown', e => {
     ov.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 1) { startPt = { x: e.clientX, y: e.clientY }; moved = false; tapClose = false; }
+    if (pts.size === 1) { startPt = { x: e.clientX, y: e.clientY }; moved = false; tapClose = false; downOnBg = e.target === ov; }
     if (pts.size >= 2) { hadMulti = true; lastDist = 0; lastMid = null; }
   });
   ov.addEventListener('pointermove', e => {
@@ -1822,7 +1828,8 @@ function openQuizImgZoom(src) {
       apply();
       // 閉じるのはここではなく click で行う（ここで消すと、直後に発火する click が
       // 下にある選択肢ボタン等へ抜けて誤回答・再拡大になるため）
-      tapClose = e.type === 'pointerup' && !moved && !hadMulti && scale === 1;
+      // 画像の外側（黒い部分）のタップは、拡大中でも閉じる
+      tapClose = e.type === 'pointerup' && !moved && !hadMulti && (scale === 1 || downOnBg);
       hadMulti = false;
     }
   };
