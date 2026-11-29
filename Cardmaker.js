@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="a81a6e2c30";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="4a7e734b85";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -6538,7 +6538,7 @@ function renderCardComments(list) {
   const listEl = document.getElementById('cm-comments-list');
   const moreBtn = document.getElementById('cm-comments-more');
   listEl.textContent = '';
-  const hidden = cardCommentsExpanded ? 0 : Math.max(0, list.length - CARD_COMMENT_VISIBLE);
+  const hidden = 0; // 全件を並べ、多い分は欄の中でスクロールさせる（解説の上に表示）
   const shown = list.slice(hidden);
   shown.forEach(cm => {
     const row = document.createElement('div');
@@ -6573,7 +6573,7 @@ function renderCardComments(list) {
   else moreBtn.style.display = 'none';
   // ★ カンニング防止：解答・解説を表示するまでは、コメントも見せない
   wrap.style.display = (cardCommentsCtx && isStudyAnswerShown() && list.length) ? '' : 'none';
-  if (cardCommentsExpanded) listEl.scrollTop = listEl.scrollHeight;
+  listEl.scrollTop = listEl.scrollHeight; // 新しいコメントが下なので、最新が見える位置から始める
 }
 
 function toggleCardCommentsAll() {

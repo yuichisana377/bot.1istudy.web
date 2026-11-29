@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="a81a6e2c30">
-<script src="/Version.js?v=a81a6e2c30"></script>
+<meta name="app-version" content="4a7e734b85">
+<script src="/Version.js?v=4a7e734b85"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>CardMaker — 学生勉強会web</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/Style.css?v=a81a6e2c30">
-<link rel="stylesheet" href="/Cardmaker.css?v=a81a6e2c30">
+<link rel="stylesheet" href="/Style.css?v=4a7e734b85">
+<link rel="stylesheet" href="/Cardmaker.css?v=4a7e734b85">
 <!-- ★ 追加：数式（分数・ルートなど）をきれいに表示するためのKaTeX -->
 <!-- ★ 更新（2026/08/20）：0.16.11に出力エスケープ不備の既知脆弱性（Snyk:
      SNYK-JS-KATEX-8647963, Medium）があったため0.16.21以降へ更新。
@@ -435,18 +435,16 @@ window.addEventListener('error', function (e) {
         <div class="answer-tag">解答</div>
         <div class="answer-text" id="study-a-text"></div>
         <div class="answer-imgs" id="study-a-imgs"></div>
+        <!-- ★ 変更：コメントは解説の上に置き、件数が多いときはこの欄の中だけスクロールできる（Cardmaker.js「カードへのコメント」） -->
+        <div class="cm-comments" id="cm-comments" style="display:none">
+          <button type="button" class="cm-comments-more" id="cm-comments-more" style="display:none" onclick="toggleCardCommentsAll()"></button>
+          <div class="cm-comments-list" id="cm-comments-list"></div>
+        </div>
         <div id="study-expl-wrap" style="display:none">
           <hr class="expl-divider">
           <div class="expl-tag">解説</div>
           <div class="expl-text" id="study-e-text"></div>
         </div>
-      </div>
-      <!-- ★ 追加（2026/11/29）：カードへのコメント。右下にInstagram風の吹き出しで最新数件を出し、
-           投稿欄は解答・解説を表示している間だけ出す（Cardmaker.js の「カードへのコメント」参照）。
-           選択式カードでは選択肢の上に来る位置に置いている。 -->
-      <div class="cm-comments" id="cm-comments" style="display:none">
-        <button type="button" class="cm-comments-more" id="cm-comments-more" style="display:none" onclick="toggleCardCommentsAll()"></button>
-        <div class="cm-comments-list" id="cm-comments-list"></div>
       </div>
       <!-- ★ 追加：手書きで答えるモード（漢字デッキ等）の時だけ表示する手書きパッド。
            書いた文字は文字認識して、すぐ下の解答入力欄へ自動で入力する（Cardmaker-handwriting.js） -->
@@ -873,13 +871,13 @@ window.addEventListener('error', function (e) {
   <button type="button" class="img-lightbox-close" id="img-lightbox-close" aria-label="閉じる">✕</button>
 </div>
 
-<script src="/Icons.js?v=a81a6e2c30"></script>
-<script src="/SwipeGuard.js?v=a81a6e2c30"></script>
-<script src="/Dropdown.js?v=a81a6e2c30"></script>
-<script src="/Common.js?v=a81a6e2c30"></script>
-<script src="/Cardmaker.js?v=a81a6e2c30"></script>
-<script src="/PendingDeleteCheck.js?v=a81a6e2c30"></script>
-<script src="/PendingShareCheck.js?v=a81a6e2c30"></script>
-<script src="/QuizRoomNotify.js?v=a81a6e2c30"></script>
+<script src="/Icons.js?v=4a7e734b85"></script>
+<script src="/SwipeGuard.js?v=4a7e734b85"></script>
+<script src="/Dropdown.js?v=4a7e734b85"></script>
+<script src="/Common.js?v=4a7e734b85"></script>
+<script src="/Cardmaker.js?v=4a7e734b85"></script>
+<script src="/PendingDeleteCheck.js?v=4a7e734b85"></script>
+<script src="/PendingShareCheck.js?v=4a7e734b85"></script>
+<script src="/QuizRoomNotify.js?v=4a7e734b85"></script>
 </body>
 </html>
