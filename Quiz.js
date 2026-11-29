@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="d22fbf9221";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="e44c60f246";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1010,8 +1010,9 @@ function toggleJoinQr(boxId, btn) {
   const box = document.getElementById(boxId);
   if (!box) return;
   renderJoinQr(boxId);
+  if (!box.innerHTML) return; // Qr.js未読込・コード未確定のときは何も起きない（文言だけ変わるのを防ぐ）
   box.hidden = !box.hidden;
-  if (btn) btn.textContent = box.hidden ? 'QRコード' : 'QRを隠す';
+  if (btn) { btn.textContent = box.hidden ? 'QRコード' : 'QRを隠す'; btn.setAttribute('aria-expanded', String(!box.hidden)); }
 }
 // ★ 追加：参加URLのQRコードを作る（別の端末のカメラで読み取ってもらう用）。
 //   ロビーはポーリングで何度も描き直されるので、URLが変わったときだけ作り直す。

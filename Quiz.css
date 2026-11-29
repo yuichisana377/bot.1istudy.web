@@ -734,10 +734,11 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-review-choice.is-correct{ background:rgba(22,163,74,.15); font-weight:700; }
 .qz-review-choice.is-yours:not(.is-correct){ background:rgba(239,68,68,.15); }
 
-/* 共有ボタン：上段にURLコピー、下段は左Discord・右LINE */
-.qz-share-row .qz-share-main{ flex:2 1 0; }
-.qz-share-row .qz-share-qr{ flex:1 1 0; }
+/* 共有ボタン：上段にURLコピー(2)とQRコード(1)、下段は左Discord・右LINE。
+   QRボタンも .qz-cta-sub なので、後ろの .qz-cta-sub の指定に負けないよう詳細度を上げている */
 .qz-share-row .qz-cta-sub{ flex:1 1 calc(50% - 4px); }
+.qz-share-row .qz-share-main{ flex:2 1 0; }
+.qz-share-row .qz-cta-sub.qz-share-qr{ flex:1 1 0; }
 
 /* 延長申請・次へボタン */
 .qz-extend-btn{ display:block; width:100%; margin:0 0 8px; padding:9px 12px; border-radius:var(--r-md); border:1.5px solid var(--accent); background:transparent; color:var(--accent); font-weight:700; font-size:13.5px; }
