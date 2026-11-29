@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="58d63bc9fa";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="c526565519";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -4915,8 +4915,10 @@ function cardPlayPost(ep, extra, keepalive) {
   }).then(r => r.json()).catch(() => null);
 }
 let lastCardArgs = { title: '', subject: null };
+let cardSuperseded = false; // 別端末・別画面の操作で置き換えられて止まった（bfcache復帰でも奪い返さない）
 function startCardPlay(title, subject) {
   lastCardArgs = { title, subject };
+  cardSuperseded = false;
   endCardPlay(); // 前のプレイが残っていれば先に確定する
   const s = { id: null, ended: false, title, subject };
   cardSess = s;
@@ -4928,13 +4930,17 @@ function startCardPlay(title, subject) {
   if (cardBeatTimer) clearInterval(cardBeatTimer);
   cardBeatTimer = setInterval(() => {
     if (!cardSess || cardSess.ended || !cardSess.id || document.visibilityState !== 'visible') return;
-    cardPlayPost('card_play_heartbeat', { session_id: cardSess.id }).then(restartCardPlayIfLost);
+    const sidSent = cardSess.id;
+    cardPlayPost('card_play_heartbeat', { session_id: sidSent }).then(r => restartCardPlayIfLost(r, sidSent));
   }, 30000);
 }
 // サーバー側で確定済み（別画面での勉強タイマー操作・長時間の中断など）で記録が途切れたら、学習画面にいる限り新しく始め直す
-function restartCardPlayIfLost(r) {
+function restartCardPlayIfLost(r, sid) {
   const s = cardSess;
-  if (r && r.ok === false && r.error === 'no_session' && s && !s.ended && studyScreenActive()) startCardPlay(s.title, s.subject);
+  if (!r || r.ok !== false || !s || s.ended || s.id !== sid) return; // 古いセッションIDへの応答は無視する
+  // 画面が隠れている間にサーバーが確定した(no_session)ときだけ始め直す。別端末・別画面の操作で置き換えられた(superseded)ときは、奪い合いにならないよう何もしない
+  if (r.error === 'no_session' && studyScreenActive()) startCardPlay(s.title, s.subject);
+  else if (r.error === 'superseded') { s.ended = true; cardSess = null; cardSuperseded = true; if (cardBeatTimer) { clearInterval(cardBeatTimer); cardBeatTimer = null; } }
 }
 function studyScreenActive() {
   return !!document.getElementById('screen-study')?.classList.contains('active');
@@ -4950,7 +4956,7 @@ document.addEventListener('visibilitychange', () => {
   const s = cardSess;
   if (!s || s.ended || !s.id) return;
   const hidden = document.visibilityState === 'hidden';
-  cardPlayPost(hidden ? 'card_play_pause' : 'card_play_resume', { session_id: s.id }, true).then(r => { if (!hidden) restartCardPlayIfLost(r); });
+  cardPlayPost(hidden ? 'card_play_pause' : 'card_play_resume', { session_id: s.id }, true).then(r => { if (!hidden) restartCardPlayIfLost(r, s.id); });
 });
 // iOS等では閉じる操作でvisibilitychangeしか届かないことがあるが、pagehideが来たら確実に終了を送る（来なくてもサーバーが通知途絶で自動確定する）
 window.addEventListener('pagehide', () => endCardPlay(true));
@@ -7672,7 +7678,7 @@ async function forceRefreshOnReturn() {
 // bfcacheから復元された場合（persisted === true）に発火
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) forceRefreshOnReturn();
-  if (e.persisted && !cardSess && studyScreenActive()) startCardPlay(lastCardArgs.title, lastCardArgs.subject); // pagehideで閉じたプレイを再開
+  if (e.persisted && !cardSess && !cardSuperseded && studyScreenActive() && document.getElementById('study-done').style.display !== 'flex') startCardPlay(lastCardArgs.title, lastCardArgs.subject); // pagehideで閉じたプレイを再開
   // ★ 追加：ページ遷移ローディングの表示が残ったまま（＝他ページに移動しかけた
   //   状態のまま）bfcacheに入っていた場合、「戻る」で復元したときに画面が
   //   ローディングで覆われたまま固まって見えてしまうのを防ぐ。
