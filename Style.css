@@ -1684,5 +1684,6 @@ body {
   .drawer-item:active, .plan-row:active, .notice-card:active, .sel-item:active { transform: none; }
 }
 
-/* 制作クレジット（全ページ共通・画面下部に固定。スクロールしてもついてくる。小さく薄く、タップは素通し） */
-.site-credit { position: fixed; left: 0; right: 0; bottom: calc(2px + env(safe-area-inset-bottom)); padding: 0; text-align: center; font-size: 9px; line-height: 1.4; color: #9aa0a6; opacity: .55; letter-spacing: .02em; z-index: 1; user-select: none; pointer-events: none; }
+/* 制作クレジット（各ページの一番下に置く。小さく薄く、タップは素通し） */
+.site-credit { text-align: center; font-size: 10px; line-height: 1.4; color: #9aa0a6; opacity: .55; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); letter-spacing: .02em; user-select: none; pointer-events: none; }
+body.qz-fixed-screen .site-credit { display: none; }
