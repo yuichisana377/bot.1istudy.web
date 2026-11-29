@@ -1109,3 +1109,41 @@ html, body {
 .study-order-actions { display: flex; gap: 8px; }
 .study-order-actions .btn { flex: 1; }
 .study-order-actions .study-order-submit { flex: 2; }
+
+
+/* ★ 追加（2026/11/29）：カードへのコメント（Instagram風）。吹き出しは右寄せ・新しいものが下。 */
+.cm-comments { padding: 0 1rem .5rem; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; }
+.cm-comments-list { display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; width: 100%; }
+.cm-comments-list.expanded { max-height: 30vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.cm-comment {
+  display: flex; align-items: flex-start; gap: .4rem; max-width: 82%;
+  padding: .3rem .65rem .3rem .3rem; border-radius: 16px;
+  background: rgba(17, 24, 39, .74); color: #fff; font-size: 13px; line-height: 1.4;
+  animation: cmCommentIn .28s cubic-bezier(.2, .9, .3, 1.2);
+}
+.cm-comment.is-new { animation: cmCommentIn .28s cubic-bezier(.2, .9, .3, 1.2); }
+.cm-comment-av {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; color: #fff;
+}
+.cm-comment-body { min-width: 0; word-break: break-word; }
+.cm-comment-name { font-weight: 700; margin-right: .4em; opacity: .92; }
+.cm-comment-del {
+  background: none; border: none; color: rgba(255,255,255,.65); font-size: 15px; line-height: 1;
+  padding: 0 0 0 .25rem; margin-left: auto; cursor: pointer; flex-shrink: 0;
+}
+.cm-comments-more {
+  background: none; border: none; color: var(--text-secondary); font-size: 12px;
+  padding: .1rem .3rem; cursor: pointer; font-family: inherit;
+}
+.cm-comments-composer { display: flex; gap: .4rem; width: 100%; }
+.cm-comments-composer input {
+  flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 14px;
+  border: 2px solid var(--border); border-radius: 999px;
+  font-family: inherit; font-size: 16px; color: var(--text); background: var(--surface); outline: none;
+}
+.cm-comments-composer input:focus { border-color: var(--accent); }
+.cm-comments-composer .btn { padding: 8px 16px; border-radius: 999px; flex-shrink: 0; }
+@keyframes cmCommentIn { from { transform: translateX(14px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cm-comment { animation: none; } }

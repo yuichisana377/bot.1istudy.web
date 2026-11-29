@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="f0f644342d";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="c83cbab56a";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -1818,7 +1818,7 @@ async function resumeFromHome(isFolder, id) {
     studyIsFolder = false;
     studyDeckId = id;
   }
-  startStudyMode('resume');
+  startStudyMode('resume', true); // ★ モーダルを経由しないので、設定の食い違い確認は不要
 }
 
 // ── フォルダ間の移動 ──────────────────
@@ -5419,7 +5419,7 @@ function normalizeQuizPlayableCards(cards) {
   });
 }
 
-async function startStudyMode(mode) {
+async function startStudyMode(mode, skipSettingsCheck) {
   const progressId = studyIsFolder ? studyFolderId : studyDeckId;
   // ★ 追加：クイズ過去問・多肢選択デッキ（フォルダプレイは対象外）は、反転/自動採点系の
   //   チェックボックスを読まず、下のstudyIsQuizDeck分岐で通常の学習画面をクイズモードで使う。
@@ -5457,6 +5457,34 @@ async function startStudyMode(mode) {
     }
   }
 
+  // ★ 追加：「続きから」は保存時の設定（反転・自動採点・4択・手書き）をそのまま復元するため、
+  //   モーダルで今選んだ設定（例：4択にするをONにした）と食い違うと、選んだ設定が無視されて
+  //   通常プレイの続きになってしまう。食い違うときは、どちらで再開するか確認する。
+  let resumeWithCurrentSettings = false;
+  //   モーダルは開くたびに全部OFFへリセットされるので、何もONにしていない（＝通常プレイ）なら
+  //   「設定を選んでいない」とみなして確認せず前回の設定で再開する。ホームの「続きから」
+  //   （モーダルを経由しない）も同様に確認しない。
+  const anySettingOn = studyReverse || studyAutoGrade || studyFourChoice || studyHandwriting;
+  if (mode === 'resume' && !studyIsQuizDeck && anySettingOn && !skipSettingsCheck) {
+    const savedForCheck = loadStudyProgress(studyIsFolder, progressId);
+    if (savedForCheck) {
+      const describe = (rev, auto, four, hand) => rev ? '反転モード'
+        : four ? '自動採点＋4択' : hand ? '自動採点＋手書き' : auto ? '自動採点' : '通常プレイ';
+      const savedAuto = !savedForCheck.reverse && !!savedForCheck.autoGrade;
+      const savedFour = savedAuto && !!savedForCheck.fourChoice;
+      const savedHand = savedAuto && !savedFour && !!savedForCheck.handwriting;
+      const savedLabel = describe(!!savedForCheck.reverse, savedAuto, savedFour, savedHand);
+      const curLabel = describe(studyReverse, studyAutoGrade, studyFourChoice, studyHandwriting);
+      if (savedLabel !== curLabel) {
+        resumeWithCurrentSettings = await showCmConfirm({
+          title: '前回と設定が違います',
+          desc: `前回は「${savedLabel}」でプレイしていました。\n今選んでいる「${curLabel}」に切り替えて続きから始めますか？`,
+          okLabel: `「${curLabel}」で続ける`, cancelLabel: `前回の「${savedLabel}」で続ける`,
+        });
+      }
+    }
+  }
+
   closeModal('modal-play-mode');
 
   // ★ 手書きパッド（別ファイル）は、使う時にだけ読み込む（続きから再開の場合は復元後に下で読む）
@@ -5468,10 +5496,13 @@ async function startStudyMode(mode) {
     //   編集や画像追加が続きから再開に影響しない。
     const saved = loadStudyProgress(studyIsFolder, progressId);
     if (!saved) return; // 万が一データが消えていた場合は何もしない
+    // ★ 追加：確認で「今の設定で続ける」を選んだ場合は、冒頭でモーダルから読んだ設定をそのまま使う
+    if (!resumeWithCurrentSettings) {
     studyReverse = studyIsQuizDeck ? false : saved.reverse;
     studyAutoGrade = studyIsQuizDeck ? false : (!saved.reverse && !!saved.autoGrade); // ★ 追加：保存されていた自動採点設定を復元
     studyFourChoice = studyIsQuizDeck ? false : (studyAutoGrade && !!saved.fourChoice); // ★ 追加：保存されていた「4択にする」設定を復元
     studyHandwriting = studyIsQuizDeck ? false : (studyAutoGrade && !studyFourChoice && !!saved.handwriting); // ★ 手書きモードも復元
+    }
     if (studyHandwriting) await loadChunkWithFeedback('handwriting', '/Cardmaker-handwriting.js');
     studyOrderAsNormal = !studyIsQuizDeck && !!saved.orderAsNormal; // ★ モーダルのDOMではなく保存値を使う
     studyMode = saved.mode || 'all';
@@ -6420,8 +6451,207 @@ function renderStudyCard() {
   document.getElementById('study-prev-pre').disabled = studyIdx === 0;
   document.getElementById('study-next').innerHTML = studyIdx === studyCards.length-1 ? ('完了 ' + Icons.html('check', {size:14})) : '次へ →';
   updateUnsureBtn();
+  refreshCardComments(); // ★ 追加（2026/11/29）：このカードのコメントを右下に表示する
   saveStudyProgress(); // ★ カードを表示するたびに現在位置を保存し、次回「続きから」を出せるようにする
 }
+
+
+// ============================================================
+//  ★ 追加（2026/11/29）：カードへのコメント（Instagram風）
+//  ─────────────────────────────────────────────
+//  ・公開済みデッキ（deck.filenameあり）のカードだけが対象。ローカル下書きには出さない。
+//  ・読み込み：デッキ単位で /card_comments を一括取得してキャッシュ（60秒より古ければ
+//    カードを切り替えたときに取り直す）。右下に最新4件を吹き出しで表示し、それ以上は
+//    「ほかN件」を押すと全件（スクロール）。
+//  ・投稿：解答・解説パネル（#study-answer-panel.show）が出ている間だけ入力欄を出す。
+//    パネルを開く経路が複数（答えを見る／4択／並び替え）あるため、classの変化を
+//    MutationObserverで見て切り替える。
+//  ・表示名・本人確認はサーバーが決める（クライアント自己申告のnicknameは送らない）。
+//    コメント本文は利用者入力なので、innerHTMLは使わずDOM API（textContent）で描画する。
+// ============================================================
+const CARD_COMMENT_VISIBLE = 4;
+const cardCommentsCache = {}; // filename → { at:ms, map:{cardKey:[{id,nickname,text,mine}]} }
+let cardCommentsExpanded = false;
+let cardCommentsPosting = false;
+let cardCommentsCtx = null; // 今表示中のカード { filename, key }
+
+function cardCommentAvatarColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  return 'hsl(' + (Math.abs(h) % 360) + ',55%,45%)';
+}
+
+function currentCardCommentCtx() {
+  const c = studyCards[studyIdx];
+  if (!c) return null;
+  const deck = decks.find(d => d.id === (studyIsFolder ? c.__deckId : studyDeckId));
+  if (!deck || !deck.filename) return null;
+  return { filename: deck.filename, key: cardKey(c) };
+}
+
+async function loadCardComments(filename, force) {
+  const hit = cardCommentsCache[filename];
+  if (hit && !force && Date.now() - hit.at < 60000) return hit;
+  const session = getLoginSession();
+  if (!session || !session.session_token) return null;
+  try {
+    const res = await fetch(
+      API_BASE + 'card_comments?guild_id=' + GUILD_ID + '&filename=' + encodeURIComponent(filename),
+      { headers: { 'Authorization': 'Bearer ' + session.session_token }, cache: 'no-store', signal: AbortSignal.timeout(6000) }
+    );
+    const data = await res.json();
+    if (!data || !data.ok) return hit || null;
+    return (cardCommentsCache[filename] = { at: Date.now(), map: data.comments || {} });
+  } catch (e) { return hit || null; } // 取れなくても学習は止めない
+}
+
+// カードが切り替わるたびに呼ぶ（renderStudyCard）
+function refreshCardComments() {
+  const wrap = document.getElementById('cm-comments');
+  if (!wrap) return;
+  cardCommentsExpanded = false;
+  const ctx = currentCardCommentCtx();
+  cardCommentsCtx = ctx;
+  if (!ctx) { wrap.style.display = 'none'; return; }
+  const cached = cardCommentsCache[ctx.filename];
+  renderCardComments((cached && cached.map[ctx.key]) || []);
+  syncCardCommentComposer();
+  loadCardComments(ctx.filename).then(entry => {
+    // 取得を待つ間に別のカードへ移っていたら描画しない
+    if (!entry || !cardCommentsCtx || cardCommentsCtx.filename !== ctx.filename || cardCommentsCtx.key !== ctx.key) return;
+    renderCardComments(entry.map[ctx.key] || []);
+  });
+}
+
+function renderCardComments(list) {
+  const wrap = document.getElementById('cm-comments');
+  const listEl = document.getElementById('cm-comments-list');
+  const moreBtn = document.getElementById('cm-comments-more');
+  listEl.textContent = '';
+  const hidden = cardCommentsExpanded ? 0 : Math.max(0, list.length - CARD_COMMENT_VISIBLE);
+  const shown = list.slice(hidden);
+  shown.forEach(cm => {
+    const row = document.createElement('div');
+    row.className = 'cm-comment';
+    const av = document.createElement('div');
+    av.className = 'cm-comment-av';
+    av.style.background = cardCommentAvatarColor(cm.nickname);
+    av.textContent = Array.from(cm.nickname).slice(0, 2).join('');
+    const body = document.createElement('div');
+    body.className = 'cm-comment-body';
+    const nm = document.createElement('span');
+    nm.className = 'cm-comment-name';
+    nm.textContent = cm.nickname;
+    body.appendChild(nm);
+    body.appendChild(document.createTextNode(cm.text));
+    row.appendChild(av);
+    row.appendChild(body);
+    if (cm.mine) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'cm-comment-del';
+      del.setAttribute('aria-label', 'コメントを削除');
+      del.textContent = '×';
+      del.addEventListener('click', () => deleteCardComment(cm.id));
+      row.appendChild(del);
+    }
+    listEl.appendChild(row);
+  });
+  listEl.classList.toggle('expanded', cardCommentsExpanded);
+  if (hidden > 0) { moreBtn.textContent = 'ほか' + hidden + '件を見る'; moreBtn.style.display = ''; }
+  else if (cardCommentsExpanded && list.length > CARD_COMMENT_VISIBLE) { moreBtn.textContent = '閉じる'; moreBtn.style.display = ''; }
+  else moreBtn.style.display = 'none';
+  wrap.style.display = (list.length || isStudyAnswerShown()) ? '' : 'none';
+  if (cardCommentsExpanded) listEl.scrollTop = listEl.scrollHeight;
+}
+
+function toggleCardCommentsAll() {
+  cardCommentsExpanded = !cardCommentsExpanded;
+  const ctx = cardCommentsCtx;
+  const entry = ctx && cardCommentsCache[ctx.filename];
+  renderCardComments((entry && entry.map[ctx.key]) || []);
+}
+
+function isStudyAnswerShown() {
+  const p = document.getElementById('study-answer-panel');
+  return !!(p && p.classList.contains('show'));
+}
+
+// 解答・解説が出ている間だけ投稿欄を出す（出ていない間は閲覧のみ）
+function syncCardCommentComposer() {
+  const composer = document.getElementById('cm-comments-composer');
+  if (!composer) return;
+  const canPost = !!cardCommentsCtx && isStudyAnswerShown();
+  composer.style.display = canPost ? '' : 'none';
+  const ctx = cardCommentsCtx;
+  const entry = ctx && cardCommentsCache[ctx.filename];
+  const hasAny = !!(entry && (entry.map[ctx.key] || []).length);
+  document.getElementById('cm-comments').style.display = (ctx && (canPost || hasAny)) ? '' : 'none';
+}
+
+function applyCardComments(ctx, list) {
+  const entry = cardCommentsCache[ctx.filename] || (cardCommentsCache[ctx.filename] = { at: Date.now(), map: {} });
+  entry.map[ctx.key] = list;
+  if (cardCommentsCtx && cardCommentsCtx.filename === ctx.filename && cardCommentsCtx.key === ctx.key) {
+    renderCardComments(list);
+    syncCardCommentComposer();
+  }
+}
+
+async function submitCardComment() {
+  if (cardCommentsPosting) return;
+  const ctx = cardCommentsCtx;
+  const input = document.getElementById('cm-comments-input');
+  const text = input.value.trim();
+  if (!ctx || !text) return;
+  const session = getLoginSession();
+  if (!session || !session.session_token) return;
+  cardCommentsPosting = true;
+  const btn = document.getElementById('cm-comments-send');
+  btn.disabled = true;
+  try {
+    const res = await fetch(API_BASE + 'add_card_comment', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, filename: ctx.filename, card_key: ctx.key, text }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      input.value = '';
+      cardCommentsExpanded = false;
+      applyCardComments(ctx, data.comments || []);
+    } else if (data.error === 'too_fast') {
+      showCmAlert({ title: '連続投稿はできません', desc: '少し待ってからもう一度どうぞ。' });
+    } else {
+      showCmAlert({ title: 'コメントを送れませんでした', desc: '時間をおいてもう一度お試しください。' });
+    }
+  } catch (e) {
+    showCmAlert({ title: 'コメントを送れませんでした', desc: '通信エラーです。' });
+  } finally {
+    cardCommentsPosting = false;
+    btn.disabled = false;
+  }
+}
+
+async function deleteCardComment(commentId) {
+  const ctx = cardCommentsCtx;
+  const session = getLoginSession();
+  if (!ctx || !session || !session.session_token) return;
+  try {
+    const res = await fetch(API_BASE + 'delete_card_comment', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, filename: ctx.filename, card_key: ctx.key, comment_id: commentId }),
+    });
+    const data = await res.json();
+    if (data.ok) applyCardComments(ctx, data.comments || []);
+  } catch (e) { /* 失敗しても学習は止めない */ }
+}
+
+// 解答パネルの表示/非表示に追従して投稿欄を切り替える
+(function setupCardCommentObserver() {
+  const panel = document.getElementById('study-answer-panel');
+  if (!panel || typeof MutationObserver === 'undefined') return;
+  new MutationObserver(syncCardCommentComposer).observe(panel, { attributes: true, attributeFilter: ['class'] });
+})();
 
 let revealWaiting = false; // 手書きの認識待ち中の二重押し防止
 async function revealAnswer() {
