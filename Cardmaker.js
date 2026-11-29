@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="86450640a3";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="e4e7c3dfbf";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -6512,6 +6512,17 @@ function isStudyOverlayModalOpen() {
 function studyMove(dir) {
   if (isStudyOverlayModalOpen()) return; // ★ モーダルが開いている間は学習カードを進めない
   studyIdx += dir; renderStudyCard();
+}
+
+// ★ 追加：学習画面ヘッダーのシャッフルボタン用。進捗が戻るため、押す前に確認する。
+//   （完了画面の「もう一度」は確認不要なので shuffleStudy() を直接呼ぶ）
+async function confirmShuffleStudy() {
+  const ok = await showCmConfirm({
+    title: 'シャッフルしますか？',
+    desc: 'カードの順番が入れ替わり、最初のカードから始まります。',
+    okLabel: 'シャッフルする',
+  });
+  if (ok) shuffleStudy();
 }
 
 function shuffleStudy() {
