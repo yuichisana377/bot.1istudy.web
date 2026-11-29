@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="49231f8a32";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="ebcfce4192";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -6460,6 +6460,7 @@ function renderStudyCard() {
 //  ★ 追加（2026/11/29）：カードへのコメント（Instagram風）
 //  ─────────────────────────────────────────────
 //  ・公開済みデッキ（deck.filenameあり）のカードだけが対象。ローカル下書きには出さない。
+//  ・★ 表示は解答・解説を出した後だけ（解答前に見えるとカンニングになるため）。
 //  ・読み込み：デッキ単位で /card_comments を一括取得してキャッシュ（60秒より古ければ
 //    カードを切り替えたときに取り直す）。右下に最新4件を吹き出しで表示し、それ以上は
 //    「ほかN件」を押すと全件（スクロール）。
@@ -6470,6 +6471,7 @@ function renderStudyCard() {
 //    コメント本文は利用者入力なので、innerHTMLは使わずDOM API（textContent）で描画する。
 // ============================================================
 const CARD_COMMENT_VISIBLE = 4;
+const cardCommentsGen = {}; // filename → 世代番号（取得中に投稿・削除があったら古い応答を捨てるため）
 const cardCommentsCache = {}; // filename → { at:ms, map:{cardKey:[{id,nickname,text,mine}]} }
 let cardCommentsExpanded = false;
 let cardCommentsPosting = false;
@@ -6494,6 +6496,7 @@ async function loadCardComments(filename, force) {
   if (hit && !force && Date.now() - hit.at < 60000) return hit;
   const session = getLoginSession();
   if (!session || !session.session_token) return null;
+  const gen = cardCommentsGen[filename] || 0;
   try {
     const res = await fetch(
       API_BASE + 'card_comments?guild_id=' + GUILD_ID + '&filename=' + encodeURIComponent(filename),
@@ -6501,6 +6504,7 @@ async function loadCardComments(filename, force) {
     );
     const data = await res.json();
     if (!data || !data.ok) return hit || null;
+    if ((cardCommentsGen[filename] || 0) !== gen) return cardCommentsCache[filename] || null; // 取得中に投稿・削除があった＝この応答は古い
     return (cardCommentsCache[filename] = { at: Date.now(), map: data.comments || {} });
   } catch (e) { return hit || null; } // 取れなくても学習は止めない
 }
@@ -6511,8 +6515,14 @@ function refreshCardComments() {
   if (!wrap) return;
   cardCommentsExpanded = false;
   const ctx = currentCardCommentCtx();
+  const prev = cardCommentsCtx;
   cardCommentsCtx = ctx;
-  if (!ctx) { wrap.style.display = 'none'; return; }
+  // 書きかけの文章を別のカードへ誤投稿しないよう、カードが変わったら入力欄を空にする
+  if (!prev || !ctx || prev.filename !== ctx.filename || prev.key !== ctx.key) {
+    const inp = document.getElementById('cm-comments-input'); if (inp) inp.value = '';
+  }
+  wrap.style.display = 'none';
+  if (!ctx) return;
   const cached = cardCommentsCache[ctx.filename];
   renderCardComments((cached && cached.map[ctx.key]) || []);
   syncCardCommentComposer();
@@ -6561,7 +6571,8 @@ function renderCardComments(list) {
   if (hidden > 0) { moreBtn.textContent = 'ほか' + hidden + '件を見る'; moreBtn.style.display = ''; }
   else if (cardCommentsExpanded && list.length > CARD_COMMENT_VISIBLE) { moreBtn.textContent = '閉じる'; moreBtn.style.display = ''; }
   else moreBtn.style.display = 'none';
-  wrap.style.display = (list.length || isStudyAnswerShown()) ? '' : 'none';
+  // ★ カンニング防止：解答・解説を表示するまでは、コメントも見せない
+  wrap.style.display = (cardCommentsCtx && isStudyAnswerShown()) ? '' : 'none';
   if (cardCommentsExpanded) listEl.scrollTop = listEl.scrollHeight;
 }
 
@@ -6583,14 +6594,14 @@ function syncCardCommentComposer() {
   if (!composer) return;
   const canPost = !!cardCommentsCtx && isStudyAnswerShown();
   composer.style.display = canPost ? '' : 'none';
-  const ctx = cardCommentsCtx;
-  const entry = ctx && cardCommentsCache[ctx.filename];
-  const hasAny = !!(entry && (entry.map[ctx.key] || []).length);
-  document.getElementById('cm-comments').style.display = (ctx && (canPost || hasAny)) ? '' : 'none';
+  document.getElementById('cm-comments').classList.toggle('pop', canPost);
+  document.getElementById('cm-comments').style.display = canPost ? '' : 'none';
 }
 
 function applyCardComments(ctx, list) {
-  const entry = cardCommentsCache[ctx.filename] || (cardCommentsCache[ctx.filename] = { at: Date.now(), map: {} });
+  cardCommentsGen[ctx.filename] = (cardCommentsGen[ctx.filename] || 0) + 1;
+  // 新規に作る場合は at:0（中身が不完全なので、次のカード切替で必ず取り直させる）
+  const entry = cardCommentsCache[ctx.filename] || (cardCommentsCache[ctx.filename] = { at: 0, map: {} });
   entry.map[ctx.key] = list;
   if (cardCommentsCtx && cardCommentsCtx.filename === ctx.filename && cardCommentsCtx.key === ctx.key) {
     renderCardComments(list);
