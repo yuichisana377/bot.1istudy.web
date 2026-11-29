@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="5cba8caf03";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="d640889557";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -480,9 +480,9 @@ function setBonusMode(mode) {
 // ★ 追加：host-setup画面の説明文に、詳細設定で変更した出題時間・発表時間を反映する。
 function updateTimingHint() {
   const timeLimit = document.getElementById('hs-time-limit').value || 20;
-  const revealDuration = document.getElementById('hs-reveal-duration').value || 5;
+  const revealDuration = document.getElementById('hs-reveal-duration').value || 20;
   document.getElementById('hs-timing-hint').textContent =
-    `1問${timeLimit}秒。全員が回答し終わるか時間切れになったら自動で正解を発表し、${revealDuration}秒後に次の問題に進みます。あなたも参加者として一緒に回答できます。`;
+    `1問${timeLimit}秒。全員が回答し終わるか時間切れになったら自動で正解を発表します。正解発表は最大${revealDuration}秒で、全員が「次へ」を押すと次の問題に進みます（押した人数ぶん短縮）。あなたも参加者として一緒に回答できます。`;
 }
 
 async function goHostSetupScreen() {
@@ -1220,7 +1220,57 @@ function renderPlayScreen(room, opts) {
     revealPanel.style.display = 'none';
   }
 
+  renderVoteButtons(room, { answeredCountId, revealPanelId });
   updateTimerBarFor(room, timerbarId);
+}
+
+// ★ 追加：出題中の「延長申請」ボタンと、正解発表中の「次へ」ボタン（ホスト・参加者共通）。
+//   延長：参加者の51%以上が押すと、その問題の制限時間が+10秒（1問1回、サーバー側で判定）。
+//   次へ：全員が押すと即次の問題へ。押した人数ぶん発表の残り時間が縮む。
+//   次へボタンは、発表の経過時間に応じて右から左へ薄い色が広がる（tickQuizClocksが幅を更新）。
+function renderVoteButtons(room, { answeredCountId, revealPanelId }) {
+  const countEl = document.getElementById(answeredCountId);
+  const panel = document.getElementById(revealPanelId);
+  const exId = answeredCountId + '-extend', nxId = revealPanelId + '-next';
+  let ex = document.getElementById(exId);
+  if (!ex && countEl) {
+    ex = document.createElement('button');
+    ex.id = exId; ex.type = 'button'; ex.className = 'qz-extend-btn';
+    ex.addEventListener('click', () => voteQuiz('quiz_extend', ex));
+    countEl.insertAdjacentElement('afterend', ex);
+  }
+  if (ex) {
+    if (room.state === 'question' && !room.spectating) {
+      ex.style.display = '';
+      const done = room.extended;
+      ex.disabled = !!(done || room.your_extend);
+      ex.textContent = done ? `延長しました（+${room.extend_sec || 10}秒）`
+        : (room.your_extend ? '延長を申請済み' : `延長申請（+${room.extend_sec || 10}秒）`) + `　${room.extend_count || 0}/${room.extend_needed || 0}人`;
+    } else ex.style.display = 'none';
+  }
+  let nx = document.getElementById(nxId);
+  if (!nx && panel) {
+    nx = document.createElement('button');
+    nx.id = nxId; nx.type = 'button'; nx.className = 'qz-next-btn';
+    nx.innerHTML = '<span class="qz-next-fill"></span><span class="qz-next-label"></span>';
+    nx.addEventListener('click', () => voteQuiz('quiz_next', nx));
+    panel.appendChild(nx);
+  }
+  if (nx) {
+    if (room.state === 'reveal' && !room.spectating) {
+      nx.style.display = '';
+      nx.disabled = !!room.your_next;
+      nx.querySelector('.qz-next-label').textContent =
+        (room.your_next ? '待機中…' : '次へ') + `　${room.next_count || 0}/${room.next_total || 0}人`;
+      nx.dataset.startedAt = room.reveal_started_at || '';
+      nx.dataset.limit = room.reveal_duration_sec || '';
+    } else { nx.style.display = 'none'; delete nx.dataset.startedAt; delete nx.dataset.limit; }
+  }
+}
+async function voteQuiz(path, btn) {
+  btn.disabled = true;
+  await apiPost(path, withAuth({ code: roomCode, q_index: renderedQIndex }));
+  pollOnce();
 }
 
 // ★ 修正：正解発表(reveal)中は、サーバーが players に answered/correct を
@@ -1377,6 +1427,12 @@ function tickQuizClocks() {
     const limit = Number(el.dataset.limit) * 1000;
     const remain = Math.max(0, limit - (serverNow - started));
     el.style.transform = `scaleX(${remain / limit})`;
+  });
+  document.querySelectorAll('.qz-next-btn[data-started-at]').forEach(b => {
+    const started = Number(b.dataset.startedAt) * 1000, limit = Number(b.dataset.limit) * 1000;
+    if (!started || !limit) return;
+    const pct = Math.min(100, Math.max(0, (serverNow - started) / limit * 100));
+    b.firstElementChild.style.width = pct + '%';
   });
   tickCountdownNum(serverNow);
 }
@@ -1774,6 +1830,8 @@ function openQuizImgZoom(src) {
   xb.addEventListener('pointerdown', e => e.stopPropagation());
   xb.addEventListener('pointerup', e => e.stopPropagation());
   xb.addEventListener('click', e => { e.stopPropagation(); ov.remove(); });
+  xb.addEventListener('keydown', e => { if (e.key === 'Escape') ov.remove(); });
+  setTimeout(() => { try { xb.focus({ preventScroll: true }); } catch (e2) {} }, 0);
   ov.appendChild(xb);
   document.body.appendChild(ov);
   let downOnBg = false;
@@ -1798,7 +1856,7 @@ function openQuizImgZoom(src) {
   ov.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return;
     const prev = pts.get(e.pointerId);
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!(scale > 1 && pts.size === 1 && !moved && startPt && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) <= 6)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size >= 2) {
       const [a, b] = [...pts.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -1808,6 +1866,8 @@ function openQuizImgZoom(src) {
       lastDist = dist; lastMid = mid; moved = true;
       apply();
     } else if (scale > 1) {
+      // 押した位置から6pxまでの微動はタップとみなす（拡大中に黒い部分をタップして閉じられるように）
+      if (!moved && startPt && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) <= 6) return;
       tx += e.clientX - prev.x; ty += e.clientY - prev.y;
       moved = true; apply();
     } else if (startPt && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 6) {
@@ -1954,13 +2014,59 @@ function showReviewScreen() {
       <div class="qz-review-a">正解：${escapeHtml(it.correct_text)}</div>
       ${it.correct === true ? '' : `<div class="qz-review-a you">あなたの答え：${it.your_text ? escapeHtml(it.your_text) : '（未回答）'}</div>`}
       ${it.explanation ? `<div class="qz-review-exp">${escapeHtml(it.explanation)}</div>` : ''}
+      <div class="qz-review-more">タップでカード全体を見る</div>
     </div>`;
+  reviewOrdered = [...rv.items.filter(i => i.correct === false), ...rv.items.filter(i => i.correct === null), ...rv.items.filter(i => i.correct === true)];
   const sec = (title, list) => list.length ? `<h3 class="qz-review-h">${title}（${list.length}）</h3>${list.map(row).join('')}` : '';
   document.getElementById('review-list').innerHTML =
     sec('間違えた問題', rv.items.filter(i => i.correct === false)) +
     sec('未回答の問題', rv.items.filter(i => i.correct === null)) +
     sec('合っていた問題', rv.items.filter(i => i.correct === true));
+  document.querySelectorAll('#review-list .qz-review-item').forEach((el, n) => {
+    // 描画順は filter 3つの連結なので、同じ順に並べ直した配列から引く
+    el.addEventListener('click', () => openReviewCard(reviewOrdered[n]));
+  });
   showScreenQ('review');
+}
+// ★ 振り返りの1問をタップ → カード全体（問題・画像・選択肢・正解・自分の答え・解説・解答/解説の画像）を表示
+let reviewOrdered = [];
+function openReviewCard(it) {
+  if (!it || document.getElementById('qz-review-card')) return;
+  const ov = document.createElement('div');
+  ov.id = 'qz-review-card'; ov.className = 'qz-review-card-ov';
+  const box = document.createElement('div'); box.className = 'qz-review-card';
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'qz-img-zoom-close'; x.setAttribute('aria-label', '閉じる'); x.textContent = '✕';
+  x.addEventListener('click', () => ov.remove());
+  const add = (label, node) => { if (label) box.append(orderSmallLabel(label)); box.append(node); };
+  const txt = (s, cls) => { const p = document.createElement('p'); p.className = cls || 'qz-extra-text'; p.textContent = s; return p; };
+  const imgs = (kind, n) => {
+    if (!n) return;
+    const b = document.createElement('div'); b.className = 'qz-extra-images'; box.append(b);
+    renderQuizImages(b, it.index, kind, n);
+  };
+  const no = document.createElement('div'); no.className = 'qz-review-no'; no.textContent = '第' + (it.index + 1) + '問'; box.append(no);
+  if (it.question) add('問題', txt(it.question));
+  imgs('q', it.img_counts?.q || 0);
+  if (Array.isArray(it.choices) && it.choices.length) {
+    const ul = document.createElement('div'); ul.className = 'qz-review-choices';
+    it.choices.forEach((c, i) => {
+      const d = document.createElement('div');
+      d.className = 'qz-review-choice' + (i === it.correct_index ? ' is-correct' : '') + (i === it.your_index ? ' is-yours' : '');
+      d.textContent = c + (i === it.correct_index ? '　✓ 正解' : '') + (i === it.your_index ? '　← あなたの答え' : '');
+      ul.append(d);
+    });
+    add('選択肢', ul);
+  } else {
+    add('正解', txt(it.correct_text || ''));
+    if (it.correct !== true) add('あなたの答え', txt(it.your_text || '（未回答）'));
+  }
+  imgs('a', it.img_counts?.a || 0);
+  if (it.explanation) add('解説', txt(it.explanation));
+  imgs('e', it.img_counts?.e || 0);
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  ov.append(box, x);
+  document.body.appendChild(ov);
 }
 
 function renderResult(room) {

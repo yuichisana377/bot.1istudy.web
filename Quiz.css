@@ -564,8 +564,10 @@ body.qz-reveal-scroll #screen-host-play .qz-timerbar-track, body.qz-reveal-scrol
 .qz-q-images, .qz-extra-images{
   display:flex; gap:8px; justify-content:center; flex-wrap:wrap; flex-shrink:0;
 }
-.qz-q-images .qz-img{ max-height:22dvh; }
-.qz-extra-images .qz-img{ max-height:18dvh; }
+.qz-q-images .qz-img{ max-height:40dvh; }
+.qz-extra-images .qz-img{ max-height:45dvh; }
+/* 画像は最初から画面幅いっぱいに大きく表示（タップでさらに拡大） */
+.qz-q-images .qz-img.qz-img-loaded, .qz-extra-images .qz-img.qz-img-loaded{ width:100%; flex:1 1 100%; }
 .qz-img{
   max-width:100%; min-width:48px; min-height:48px; object-fit:contain;
   border-radius:var(--r-md); border:1px solid var(--border); background:var(--bg);
@@ -629,11 +631,11 @@ body.qz-reveal-scroll #screen-host-play .qz-timerbar-track, body.qz-reveal-scrol
 
 .qz-img.qz-img-loaded{ cursor:zoom-in; }
 .qz-img-zoom{
-  position:fixed; inset:0; z-index:250; background:rgba(0,0,0,.88);
+  position:fixed; inset:0; z-index:280; background:rgba(0,0,0,.88);
   display:flex; align-items:center; justify-content:center; padding:12px;
   cursor:zoom-out; touch-action:none;
 }
-.qz-img-zoom-close{ position:absolute; top:calc(10px + env(safe-area-inset-top,0px)); right:12px; width:40px; height:40px; border:none; border-radius:50%; background:rgba(255,255,255,.2); color:#fff; font-size:20px; font-weight:700; line-height:1; cursor:pointer; z-index:2; }
+.qz-img-zoom-close{ position:absolute; top:calc(10px + env(safe-area-inset-top,0px)); right:calc(12px + env(safe-area-inset-right,0px)); width:40px; height:40px; border:none; border-radius:50%; background:rgba(255,255,255,.2); color:#fff; font-size:20px; font-weight:700; line-height:1; cursor:pointer; z-index:2; }
 .qz-img-zoom img{ max-width:100%; max-height:100%; object-fit:contain; border-radius:8px; user-select:none; -webkit-user-drag:none; }
 
 /* ===== 演出（QuizFx.js）2026/11/28 ===== */
@@ -711,3 +713,26 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-choice-c.qz-bar::before{ background:rgba(0,0,0,.7); }
 }
 .qz-order-chip.qz-order-armed:active:not(:disabled){ transform:scale(1.04); }
+
+/* 振り返り：カード全体の表示 */
+.qz-review-item{ cursor:pointer; }
+.qz-review-more{ margin-top:6px; font-size:11px; color:var(--text-secondary); }
+.qz-review-card-ov{ position:fixed; inset:0; z-index:260; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:14px; }
+.qz-review-card{ background:var(--surface,#fff); border-radius:16px; padding:16px; width:100%; max-width:560px; max-height:100%; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+.qz-review-choice{ padding:10px 12px; margin-top:6px; border-radius:10px; background:rgba(0,0,0,.05); font-size:14px; white-space:pre-wrap; word-break:break-word; }
+.qz-review-choice.is-correct{ background:rgba(22,163,74,.15); font-weight:700; }
+.qz-review-choice.is-yours:not(.is-correct){ background:rgba(239,68,68,.15); }
+
+/* 共有ボタン：上段にURLコピー、下段は左Discord・右LINE */
+.qz-share-row .qz-cta:first-child{ flex:1 1 100%; }
+.qz-share-row .qz-cta-sub{ flex:1 1 calc(50% - 4px); }
+
+/* 延長申請・次へボタン */
+.qz-extend-btn{ display:block; width:100%; margin:0 0 8px; padding:9px 12px; border-radius:var(--r-md); border:1.5px solid var(--accent); background:transparent; color:var(--accent); font-weight:700; font-size:13.5px; }
+.qz-extend-btn:disabled{ opacity:.55; }
+.qz-extend-btn:active:not(:disabled){ transform:scale(.97); }
+.qz-next-btn{ position:relative; overflow:hidden; display:block; width:100%; height:48px; margin-top:10px; border:none; border-radius:var(--r-md); background:var(--accent); color:#fff; font-weight:700; font-size:15px; }
+.qz-next-btn:disabled{ opacity:.85; }
+.qz-next-btn:active:not(:disabled){ transform:scale(.97); }
+.qz-next-fill{ position:absolute; top:0; bottom:0; right:0; width:0; background:rgba(255,255,255,.38); pointer-events:none; }
+.qz-next-label{ position:relative; }
