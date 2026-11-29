@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="d640889557";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="a21425562c";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1263,7 +1263,7 @@ function renderVoteButtons(room, { answeredCountId, revealPanelId }) {
       nx.querySelector('.qz-next-label').textContent =
         (room.your_next ? '待機中…' : '次へ') + `　${room.next_count || 0}/${room.next_total || 0}人`;
       nx.dataset.startedAt = room.reveal_started_at || '';
-      nx.dataset.limit = room.reveal_duration_sec || '';
+      nx.dataset.limit = room.reveal_duration_sec ?? '';
     } else { nx.style.display = 'none'; delete nx.dataset.startedAt; delete nx.dataset.limit; }
   }
 }
@@ -1405,7 +1405,7 @@ function updateTimerBarFor(room, elId) {
   const el = document.getElementById(elId);
   if (room.state === 'reveal') {
     el.dataset.startedAt = room.reveal_started_at || '';
-    el.dataset.limit = room.reveal_duration_sec || '';
+    el.dataset.limit = room.reveal_duration_sec ?? '';
   } else {
     el.dataset.startedAt = room.question_started_at || '';
     el.dataset.limit = room.time_limit_sec || '';
@@ -1422,16 +1422,16 @@ function tickQuizClocks() {
   const serverNow = Date.now() + quizClockOffsetMs;
   ['hp-timerbar', 'pp-timerbar'].forEach(id => {
     const el = document.getElementById(id);
-    if (!el || !el.dataset.startedAt || !el.dataset.limit) return;
+    if (!el || !el.dataset.startedAt || el.dataset.limit === undefined || el.dataset.limit === '') return;
     const started = Number(el.dataset.startedAt) * 1000;
     const limit = Number(el.dataset.limit) * 1000;
     const remain = Math.max(0, limit - (serverNow - started));
-    el.style.transform = `scaleX(${remain / limit})`;
+    el.style.transform = `scaleX(${limit > 0 ? remain / limit : 0})`;
   });
   document.querySelectorAll('.qz-next-btn[data-started-at]').forEach(b => {
     const started = Number(b.dataset.startedAt) * 1000, limit = Number(b.dataset.limit) * 1000;
-    if (!started || !limit) return;
-    const pct = Math.min(100, Math.max(0, (serverNow - started) / limit * 100));
+    if (!started || b.dataset.limit === '') return;
+    const pct = limit > 0 ? Math.min(100, Math.max(0, (serverNow - started) / limit * 100)) : 100;
     b.firstElementChild.style.width = pct + '%';
   });
   tickCountdownNum(serverNow);
