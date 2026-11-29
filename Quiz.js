@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="ffa8784e58";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="99bea7c0ae";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -994,13 +994,28 @@ function renderLobby(room) {
 
   if (isHost) {
     document.getElementById('hl-url').textContent = joinUrlFor(roomCode);
+    renderJoinQr('hl-qr');
     document.getElementById('hl-count').textContent = `参加者 ${room.players.length}人`;
     document.getElementById('hl-players').innerHTML = playerChipsHtml(room.players);
     { const sb = document.getElementById('hl-start-btn'); if (sb.dataset.busy !== '1') sb.disabled = room.players.length === 0; }
   } else {
     document.getElementById('pl-status').textContent = `${room.host_nickname} さんが開始するのを待っています…（参加者 ${room.players.length}人）`;
     document.getElementById('pl-players').innerHTML = playerChipsHtml(room.players);
+    renderJoinQr('pl-qr');
   }
+}
+
+// ★ 追加：参加URLのQRコードを表示する（別の端末のカメラで読み取ってもらう用）。
+//   ロビーはポーリングで何度も描き直されるので、URLが変わったときだけ作り直す。
+//   Qr.js が読み込めなかった場合は何も出さない（URL・コピー・共有ボタンはそのまま使える）。
+function renderJoinQr(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  const url = joinUrlFor(roomCode);
+  if (box.dataset.url === url) return;
+  box.dataset.url = url;
+  try { box.innerHTML = (window.QrCode && url) ? QrCode.svg(url, { size: 176 }) : ''; }
+  catch (e) { box.innerHTML = ''; }
 }
 
 // ★ 追加：ホストが待機中に発行する参加URL。ログイン済みの端末ならそのままこのクイズへ、
