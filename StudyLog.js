@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["StudyLog.js"]="c526565519";/*@end*/// ============================================================ 754
+/*@ver*/(window.__jsVer=window.__jsVer||{})["StudyLog.js"]="71377e1e33";/*@end*/// ============================================================ 754
 //  StudyLog.js — 勉強ログ専用スクリプト
 //  ポイントは GitHub (points_{guild_id}.json) でサーバー管理
 //  → 累計ポイントはヘッダーバッジに表示
@@ -846,8 +846,9 @@ function renderStudyingNow() {
     studyingNow.map(function(s) {
       var nickname = nicknameMap[s.student_id] || s.nickname || s.student_id;
       var youBadge = s.student_id === STUDENT.id ? '<span class="sl-you-badge">あなた</span>' : "";
+      var quizTag = s.kind === "quiz" ? '<span class="sl-you-badge">Quiz</span>' : "";
       var cardTag = s.kind === "card" ? '<span class="sl-you-badge" title="' + esc(s.title || "") + '">CardMaker</span>' : "";
-      return '<span class="sl-studying-chip"><span class="sl-studying-dot"></span>' + esc(nickname) + youBadge + cardTag + '</span>';
+      return '<span class="sl-studying-chip"><span class="sl-studying-dot"></span>' + esc(nickname) + youBadge + cardTag + quizTag + '</span>';
     }).join("") +
   '</div>';
 }
