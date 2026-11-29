@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="99bea7c0ae";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="27109b7c7b";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1014,7 +1014,7 @@ function renderJoinQr(boxId) {
   const url = joinUrlFor(roomCode);
   if (box.dataset.url === url) return;
   box.dataset.url = url;
-  try { box.innerHTML = (window.QrCode && url) ? QrCode.svg(url, { size: 176 }) : ''; }
+  try { box.innerHTML = (window.QrCode && url) ? QrCode.svg(url, { size: 180 }) : ''; }
   catch (e) { box.innerHTML = ''; }
 }
 

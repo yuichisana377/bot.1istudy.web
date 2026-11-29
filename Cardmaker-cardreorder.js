@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-cardreorder.js"]="99bea7c0ae";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-cardreorder.js"]="27109b7c7b";/*@end*/// ============================================================
 //  Cardmaker-cardreorder.js — CardMaker「作成済みカードのドラッグ並び替え」機能
 //  （遅延読み込みチャンク）
 //  ─────────────────────────────────────────────
