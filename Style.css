@@ -1686,4 +1686,5 @@ body {
 
 /* 制作クレジット（各ページの一番下に置く。小さく薄く、タップは素通し） */
 .site-credit { text-align: center; font-size: 10px; line-height: 1.4; color: #9aa0a6; opacity: .55; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); letter-spacing: .02em; user-select: none; pointer-events: none; }
-body.qz-fixed-screen .site-credit { display: none; }
+body.qz-fixed-screen .site-credit,
+body:has(#screen-countdown.active, #screen-intro.active, #screen-result.active) .site-credit { display: none; }
