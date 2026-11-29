@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="95ac78b993";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="ff84559539";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -3480,7 +3480,11 @@ async function publishDeck(deckId, isComplete = true) {
       isComplete ? Icons.html('checkCircle', {size:15}) : Icons.html('dot', {size:15})
     );
   } catch(e) {
-    showBanner('ローカルに保存しました（GitHub同期失敗）', '#fffbeb', '#92400e', Icons.html('save', {size:15}));
+    if (e && e.message === 'payload_too_large') {
+      showBanner('画像が多すぎて公開できません（サーバー上限超え）。画像を減らすか、デッキを分けてください', '#fee2e2', '#991b1b', Icons.html('save', {size:15}));
+    } else {
+      showBanner('ローカルに保存しました（GitHub同期失敗）', '#fffbeb', '#92400e', Icons.html('save', {size:15}));
+    }
   }
 }
 
