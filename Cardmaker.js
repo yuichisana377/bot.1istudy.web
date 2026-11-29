@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="e6e789c8fc";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="66ce97e74f";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -4928,6 +4928,18 @@ async function _autoStartStudyTimer(memo, subject) {
     // ★ 一時停止中（休憩・止め忘れ）なら、CardMakerのプレイをきっかけに再開してその計測に合流する。
     //   計測中ならそのまま（横取りしない）。
     if (state.state === 'paused') {
+      // 前回のCardMaker自動計測が一時停止のまま残っている場合（アプリを閉じた等）は、その目印（メモ・科目・合流前の累計）を保ったまま再開する。
+      let prev = null;
+      try { prev = JSON.parse(localStorage.getItem('cm_pending_timer_memo') || 'null'); } catch (e) {}
+      if (prev && prev.timer_id != null && prev.timer_id === state.timer_id) {
+        const r0 = await fetch(`${API_BASE}timer_resume`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: state.timer_id }),
+          signal: AbortSignal.timeout(5000),
+        });
+        await r0.json();
+        return;
+      }
       markerTs = Date.now();
       localStorage.setItem('cm_pending_timer_memo', JSON.stringify({ memo, subject: subject || null, ts: markerTs, timer_id: state.timer_id, base_sec: state.accumulated_sec || 0 })); // base_sec=合流前に溜まっていた分（別の科目かもしれないのでこのプレイの記録には含めない）
       const resRes = await fetch(`${API_BASE}timer_resume`, {
@@ -5115,11 +5127,13 @@ async function finishAutoTimerIfPending() {
     //   合流前の手動計測を消さないよう、一時停止に戻すだけにして、保存はStudyLog側の手動に任せる。
     if ((pending.base_sec || 0) > 0) {
       if (!pausedByHide) {
-        await fetch(`${API_BASE}timer_pause`, {
+        if (pending.timer_id == null) return; // 計測IDが無い古い形式は触らない
+        const pr = await (await fetch(`${API_BASE}timer_pause`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: state.timer_id }),
+          body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: pending.timer_id }),
           signal: AbortSignal.timeout(5000),
-        });
+        })).json();
+        if (!pr.ok) return; // 失敗時は目印を残す（次回の終了処理で再試行）
       }
       localStorage.removeItem('cm_pending_timer_memo');
       return;
