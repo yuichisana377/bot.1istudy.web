@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-listview.js"]="e44c60f246";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-listview.js"]="97cfde44af";/*@end*/// ============================================================
 //  Cardmaker-listview.js — CardMaker「一覧で見る」機能（遅延読み込みチャンク）
 //  ─────────────────────────────────────────────
 //  ★ Cardmaker.js から分離。一覧画面（デッキ一覧）の初期表示には不要な
@@ -158,6 +158,9 @@ function renderListView() {
       head.appendChild(typeTag);
     }
 
+    const hiddenNow = getHiddenSet(deckId).has(cardKey(c));
+    if (hiddenNow) item.classList.add('is-hidden-card');
+
     if (listViewIsUnsure(c)) {
       const badge = document.createElement('span');
       badge.className = 'list-view-unsure-badge';
@@ -168,6 +171,14 @@ function renderListView() {
     // ★ 追加：「クイズ過去問」デッキ（みんなでクイズの結果から自動保存されたもの）は
     //   デッキメニューの「編集」自体を隠している（openDeckMenu参照）読み取り専用の
     //   デッキなので、一覧からの個別カード編集ボタンも同様に出さない。
+    // ★ 追加：自分だけ非表示にする目ボタン（非表示中は目にスラッシュ。プレイの出題から外れる）
+    const eyeBtn = document.createElement('button');
+    eyeBtn.className = 'list-view-eye-btn' + (hiddenNow ? ' is-off' : '');
+    eyeBtn.title = hiddenNow ? '非表示を解除' : '自分だけ非表示にする';
+    eyeBtn.innerHTML = Icons.html(hiddenNow ? 'eyeOff' : 'eye', {size:16});
+    eyeBtn.onclick = () => toggleListViewHidden(cardKey(c), deckId);
+    head.appendChild(eyeBtn);
+
     const deckForEdit = decks.find(x => x.id === deckId);
     if (!deckForEdit || !deckForEdit.quizArchive) {
       const editBtn = document.createElement('button');
@@ -289,6 +300,14 @@ function renderListView() {
       });
     }
   }
+}
+
+// ★ 追加：カードの「自分だけ非表示」を切り替えて再描画する
+function toggleListViewHidden(key, deckId) {
+  const set = getHiddenSet(deckId);
+  if (set.has(key)) set.delete(key); else set.add(key);
+  saveHiddenSet(deckId, set);
+  renderListView();
 }
 
 // ★ 一覧画面のカードをタップで編集する（保存後は renderListView() が呼ばれ再描画される）

@@ -937,6 +937,15 @@ html, body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%;
 }
 .list-view-unsure-badge { font-size: 13px; }
+.list-view-eye-btn {
+  margin-left: auto; flex-shrink: 0; border: none; background: transparent;
+  padding: 4px 6px; border-radius: 2px; cursor: pointer; line-height: 1;
+}
+.list-view-eye-btn:active { background: var(--bg); }
+.list-view-eye-btn.is-off { opacity: .6; }
+.list-view-eye-btn + .list-view-edit-btn { margin-left: 0; }
+.list-view-item.is-hidden-card > :not(.list-view-item-head) { opacity: .4; }
+.list-view-item.is-hidden-card .list-view-q-text { text-decoration: line-through; text-decoration-color: var(--text-secondary); }
 .list-view-edit-btn {
   margin-left: auto; flex-shrink: 0; border: none; background: transparent;
   font-size: 15px; padding: 4px 6px; border-radius: 2px; cursor: pointer; line-height: 1;

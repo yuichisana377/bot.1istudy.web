@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Icons.js"]="e44c60f246";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Icons.js"]="97cfde44af";/*@end*/// ============================================================
 //  Icons.js — 絵文字の代わりに使う自作アイコン（OS/フォントに依存しない
 //  純粋なSVG）
 //  ─────────────────────────────
@@ -41,6 +41,8 @@ const Icons = (function () {
     memo:      '<path d="M6 4h9l3 3v13H6Z"/><path d="M15 4v3h3"/><path d="M9 13h6"/><path d="M9 17h6"/><path d="M9 9h3"/>',
     save:      '<path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v6h8V4"/><path d="M8 14h8v6H8Z"/>',
     refresh:   '<path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.6 5.7L4 15.5"/><path d="M4 20v-4.5h4.5"/>',
+    eye:       '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff:    '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
     search:    '<circle cx="10.3" cy="10.3" r="6.3"/><path d="M20 20l-5-5"/>',
     link:      '<path d="M9.5 14.5 14.5 9.5"/><path d="M11 6.5l1.8-1.8a3.5 3.5 0 0 1 5 5L16 11.5"/><path d="M13 17.5l-1.8 1.8a3.5 3.5 0 0 1-5-5L8 12.5"/>',
     list:      '<rect x="6" y="4.5" width="12" height="16" rx="2"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="M9 11h6"/><path d="M9 15h6"/>',
@@ -110,7 +112,7 @@ const Icons = (function () {
     studylog: '#16a34a', notice: '#db2777', tools: '#475569', menu: '#475569', home: '#2563eb',
     // 操作
     trash: '#dc2626', mailSent: '#16a34a', edit: '#4f46e5', memo: '#d97706', save: '#2563eb',
-    refresh: '#0891b2', search: '#2563eb', link: '#4f46e5', list: '#0d9488', timer: '#ea580c',
+    refresh: '#0891b2', eye: '#475569', eyeOff: '#94a3b8', search: '#2563eb', link: '#4f46e5', list: '#0d9488', timer: '#ea580c',
     // 状態・フィードバック
     checkCircle: '#16a34a', check: '#16a34a', close: '#dc2626', warning: '#d97706',
     forbidden: '#dc2626', wrong: '#dc2626', celebrate: '#db2777', hint: '#d97706',

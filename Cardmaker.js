@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="e44c60f246";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="97cfde44af";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -4639,10 +4639,10 @@ function loadStudyDataCache() {
   try {
     const d = JSON.parse(localStorage.getItem(STUDY_DATA_CACHE_KEY));
     if (d && typeof d === 'object') {
-      return { unsure: d.unsure || {}, progress: d.progress || {}, completed: d.completed || {}, seen: d.seen || {} };
+      return { unsure: d.unsure || {}, progress: d.progress || {}, completed: d.completed || {}, seen: d.seen || {}, hidden: d.hidden || {} };
     }
   } catch (e) {}
-  return { unsure: {}, progress: {}, completed: {}, seen: {} };
+  return { unsure: {}, progress: {}, completed: {}, seen: {}, hidden: {} };
 }
 function saveStudyDataCache() {
   try { localStorage.setItem(STUDY_DATA_CACHE_KEY, JSON.stringify(studyDataCache)); } catch (e) {}
@@ -4714,6 +4714,7 @@ async function fetchAndMergeStudyData() {
       progress:  data.data.progress  || {},
       completed: data.data.completed || {},
       seen:      data.data.seen      || {},
+      hidden:    data.data.hidden    || {},
     };
     saveStudyDataCache();
     return true;
@@ -4798,6 +4799,28 @@ function saveUnsureSet(deckId, set) {
   else delete studyDataCache.unsure[key];
   saveStudyDataCache();
   pushStudyDataToServer('save_unsure', { deck_id: key, unsure: arr });
+}
+
+// ── 自分だけ非表示にしたカード ──────────────────
+//   本人専用の設定（他の人の表示には影響しない）。非表示にしたカードは
+//   プレイ（すべて／わからないだけ／続きから）の出題から外れ、一覧では薄く表示される。
+function getHiddenSet(deckId) {
+  const deck = decks.find(d => d.id === deckId);
+  const key = studyDataDeckKey(deck) ?? deckId;
+  const arr = studyDataCache.hidden[key];
+  return new Set(Array.isArray(arr) ? arr : []);
+}
+function saveHiddenSet(deckId, set) {
+  const deck = decks.find(d => d.id === deckId);
+  const key = studyDataDeckKey(deck) ?? deckId;
+  const arr = [...set];
+  if (arr.length) studyDataCache.hidden[key] = arr;
+  else delete studyDataCache.hidden[key];
+  saveStudyDataCache();
+  pushStudyDataToServer('save_hidden', { deck_id: key, hidden: arr });
+}
+function isCardHidden(c) {
+  return getHiddenSet(c.__deckId || studyDeckId).has(cardKey(c));
 }
 
 // ── みんなの「わかる率」用：実際に学習した（表示した）カードの記録 ──
@@ -5208,8 +5231,8 @@ async function openFolderPlayMode(folderId) {
   syncOrderModeRow(folderPlayDecks.flatMap(d => d.cards));
 
   const unsureCount = folderPlayDecks.reduce((s, d) => {
-    const unsure = getUnsureSet(d.id);
-    return s + d.cards.filter(c => unsure.has(cardKey(c))).length;
+    const unsure = getUnsureSet(d.id); const hid = getHiddenSet(d.id);
+    return s + d.cards.filter(c => unsure.has(cardKey(c)) && !hid.has(cardKey(c))).length;
   }, 0);
   const unsureItem = document.getElementById('play-mode-unsure-item');
   if (unsureCount > 0) {
@@ -5335,7 +5358,8 @@ async function openPlayMode(deckId) {
   document.getElementById('play-mode-all-sub').textContent = `${deck.cards.length} 問`;
   syncOrderModeRow(deck.cards);
   const unsure = getUnsureSet(deckId);
-  const unsureCount = deck.cards.filter(c => unsure.has(cardKey(c))).length;
+  const hidSet = getHiddenSet(deckId);
+  const unsureCount = deck.cards.filter(c => unsure.has(cardKey(c)) && !hidSet.has(cardKey(c))).length;
   const unsureItem = document.getElementById('play-mode-unsure-item');
   if (unsureCount > 0) {
     document.getElementById('play-mode-unsure-sub').textContent = `${unsureCount} 問`;
@@ -5527,7 +5551,7 @@ async function startStudyMode(mode, skipSettingsCheck) {
     const byKey = new Map(pool.map(c => [cardKey(c), c]));
     // ★ order は保存時点の並び順（シャッフル済みならその並び）をそのまま記録しているので、
     //   ここで単純にキーから引き直すだけで、シャッフルした状態のまま正しく再開できる。
-    studyCards = saved.order.map(k => byKey.get(k)).filter(Boolean);
+    studyCards = saved.order.map(k => byKey.get(k)).filter(Boolean).filter(c => !isCardHidden(c));
     if (!studyCards.length) return; // カードが全部消えていた場合は何もしない
     studyIdx = Math.min(saved.idx, studyCards.length - 1);
     // ★ 追加：正誤の記録は「今も採点対象（選択式・並び替え）として残っているカード」の分だけにする
@@ -5543,7 +5567,9 @@ async function startStudyMode(mode, skipSettingsCheck) {
       const merged = [];
       folderPlayDecks.forEach(d => {
         const unsure = mode === 'unsure' ? getUnsureSet(d.id) : null;
+        const hiddenSet = getHiddenSet(d.id);
         d.cards.forEach(c => {
+          if (hiddenSet.has(cardKey(c))) return; // 自分が非表示にしたカードは出題しない
           if (mode === 'unsure' && !unsure.has(cardKey(c))) return;
           merged.push({ ...c, __deckId: d.id }); // ★ 元のデッキidを保持
         });
@@ -5553,7 +5579,8 @@ async function startStudyMode(mode, skipSettingsCheck) {
       studyBaseTitle = virtualPlayName(studyFolderId) || (folder ? folder.name : 'フォルダ');
     } else {
       const deck = decks.find(d => d.id === studyDeckId);
-      const sourceCards = normalizeQuizPlayableCards(deck.cards);
+      const hiddenSet = getHiddenSet(studyDeckId);
+      const sourceCards = normalizeQuizPlayableCards(deck.cards.filter(c => !hiddenSet.has(cardKey(c))));
       if (mode === 'unsure') {
         const unsure = getUnsureSet(studyDeckId);
         studyCards = sourceCards.filter(c => unsure.has(cardKey(c)));
