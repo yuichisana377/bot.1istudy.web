@@ -334,6 +334,8 @@ body.qz-fixed-screen{ overflow:hidden; touch-action:none; }
    flex-growは数値なのでtransitionで滑らかに補間でき、正解発表の前後で
    選択肢がパッと切り替わらず、スーッとスライドするようになる。 */
 #screen-host-play .qz-body > *, #screen-player-play .qz-body > *{ flex-shrink:0; } /* 収まらないときは潰さずスクロールさせる */
+/* 並び替え問題は従来どおり項目部分(.qz-order-scroll)だけを内部スクロールさせ、「決定」行を常に見せる */
+#screen-host-play .qz-body > .qz-order, #screen-player-play .qz-body > .qz-order{ flex-shrink:1; min-height:140px; }
 .qz-choice-spacer{ flex-grow:0; transition:flex-grow .35s ease; }
 .qz-choice-spacer.qz-choices-bottom{ flex-grow:1; }
 /* 正解発表中だけ：画面ぴったり固定をやめ、内容が多いときは自由に縦スクロールできる */
