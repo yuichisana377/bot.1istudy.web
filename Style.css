@@ -1683,3 +1683,7 @@ body {
   .nav-page-link:active, .load-more-btn:active, .today-btn-plan:active, .menu-btn:active,
   .drawer-item:active, .plan-row:active, .notice-card:active, .sel-item:active { transform: none; }
 }
+
+/* 制作クレジット（全ページ最下部・目立たない小さな表記） */
+.site-credit { text-align: center; font-size: 10px; line-height: 1.4; color: #9aa0a6; opacity: .55; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); letter-spacing: .02em; user-select: none; pointer-events: none; }
+body.qz-fixed-screen .site-credit { display: none; }
