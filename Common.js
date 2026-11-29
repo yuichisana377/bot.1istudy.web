@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Common.js"]="71377e1e33";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Common.js"]="f4c862ccd2";/*@end*/// ============================================================
 //  Common.js — 複数ページで同一だった共通関数（ログインセッション・ドロワー等）
 //  ★ 関数宣言のみ。SESSION_KEY / LOGIN_PATH / prefetchOtherPages は
 //    各ページのJS側で定義されたものを呼び出し時に参照する。
@@ -166,6 +166,9 @@ function reportApiError(path, errorCode, status, extra) {
   try {
     var p = String(path || '').replace(/^\/+/, '').split('?')[0];
     if (!p || p === 'report_error' || errorCode === 'not_logged_in') return;
+    // ★ CardMakerのプレイ時間計測は、画面が隠れている間にサーバーが確定する(no_session)／別画面に置き換えられる(superseded)のが正常動作で、
+    //   クライアントが自動で始め直す／止まるため、不具合として通知しない
+    if (/^card_play_/.test(p) && (errorCode === 'no_session' || errorCode === 'superseded')) return;
     __rptRecent.push(p + ':' + errorCode);
     if (__rptRecent.length > 5) __rptRecent.shift();
     var key = p + '|' + errorCode;
