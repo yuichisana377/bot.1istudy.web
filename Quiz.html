@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="ac32bf8b43">
-<script src="/Version.js?v=ac32bf8b43"></script>
+<meta name="app-version" content="5c8599bc70">
+<script src="/Version.js?v=5c8599bc70"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>みんなでクイズ</title>
 <!-- ★ CardMakerと見た目を揃えるため、独自のGoogle Fontsは使わず
      共通スタイル（Style.css）をCardmaker.htmlと同じ順序で読み込む -->
-<link rel="stylesheet" href="/Style.css?v=ac32bf8b43">
-<link rel="stylesheet" href="Quiz.css?v=ac32bf8b43">
+<link rel="stylesheet" href="/Style.css?v=5c8599bc70">
+<link rel="stylesheet" href="Quiz.css?v=5c8599bc70">
 </head>
 <body>
 <div id="js-fail-fallback" style="position:fixed;inset:0;z-index:999999;background:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:sans-serif;">
@@ -240,8 +240,8 @@ window.addEventListener('error', function (e) {
 
     <label class="qz-field">
       <span class="qz-field-label">正解発表の表示時間（秒）</span>
-      <input type="number" id="hs-reveal-duration" class="qz-input" min="2" max="30" value="15" oninput="updateTimingHint()">
-      <p class="qz-hint">正解発表の画面を出してから、次の問題に自動で進むまでの秒数です（2〜30秒、既定15秒）。「次へ」を押した人数ぶん短縮され、全員が押すと即進みます。</p>
+      <input type="number" id="hs-reveal-duration" class="qz-input" min="2" max="30" value="20" oninput="updateTimingHint()">
+      <p class="qz-hint">正解発表の画面を出してから、次の問題に自動で進むまでの秒数です（2〜30秒、既定20秒）。「次へ」を押した人数ぶん短縮され、全員が押すと即進みます。</p>
     </label>
 
     <button class="qz-cta" onclick="showScreenQ('host-setup')">設定を終える</button>
@@ -462,13 +462,13 @@ window.addEventListener('error', function (e) {
   </div>
 </div>
 
-<script src="/Icons.js?v=ac32bf8b43"></script>
-<script src="/SwipeGuard.js?v=ac32bf8b43"></script>
-<script src="/Dialog.js?v=ac32bf8b43"></script>
-<script src="/Dropdown.js?v=ac32bf8b43"></script>
-<script src="/Common.js?v=ac32bf8b43"></script>
-<script src="QuizFx.js?v=ac32bf8b43"></script>
-<script src="Quiz.js?v=ac32bf8b43"></script>
+<script src="/Icons.js?v=5c8599bc70"></script>
+<script src="/SwipeGuard.js?v=5c8599bc70"></script>
+<script src="/Dialog.js?v=5c8599bc70"></script>
+<script src="/Dropdown.js?v=5c8599bc70"></script>
+<script src="/Common.js?v=5c8599bc70"></script>
+<script src="QuizFx.js?v=5c8599bc70"></script>
+<script src="Quiz.js?v=5c8599bc70"></script>
 <div class="site-credit">Made with Claude (Anthropic)</div>
 </body>
 </html>

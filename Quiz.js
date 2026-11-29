@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="ac32bf8b43";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="5c8599bc70";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -480,7 +480,7 @@ function setBonusMode(mode) {
 // ★ 追加：host-setup画面の説明文に、詳細設定で変更した出題時間・発表時間を反映する。
 function updateTimingHint() {
   const timeLimit = document.getElementById('hs-time-limit').value || 20;
-  const revealDuration = document.getElementById('hs-reveal-duration').value || 15;
+  const revealDuration = document.getElementById('hs-reveal-duration').value || 20;
   document.getElementById('hs-timing-hint').textContent =
     `1問${timeLimit}秒。全員が回答し終わるか時間切れになったら自動で正解を発表します。正解発表は最大${revealDuration}秒で、全員が「次へ」を押すと次の問題に進みます（押した人数ぶん短縮）。あなたも参加者として一緒に回答できます。`;
 }
@@ -494,7 +494,7 @@ async function goHostSetupScreen() {
   document.getElementById('hs-bonus-count').value = '1';
   setBonusMode('auto');
   document.getElementById('hs-time-limit').value = '20';
-  document.getElementById('hs-reveal-duration').value = '15';
+  document.getElementById('hs-reveal-duration').value = '20';
   updateTimingHint();
 
   if (launchDeckInfo && launchDeckInfo.filename) {
@@ -964,11 +964,17 @@ function renderInfoBox(el, room) {
   if (!el || !i) return;
   el.textContent = '';
   const rows = [];
-  if (i.deck_names && i.deck_names.length) rows.push(['対象デッキ', i.deck_names.join('、')]);
+  if (i.deck_names && i.deck_names.length) {
+    const dn = i.deck_names;
+    rows.push(['対象デッキ', dn.length > 3 ? dn.slice(0, 3).join('、') + ' ほか' + (dn.length - 3) + '件' : dn.join('、')]);
+  }
   rows.push(['問題数', i.total_questions + '問']);
   rows.push(['制限時間', '1問 ' + i.time_limit_sec + '秒']);
   rows.push(['ボーナス問題', i.bonus_count > 0 ? i.bonus_count + '問（得点2倍）' : 'なし']);
-  if (i.kanji_count > 0) rows.push(['漢字の書き取り', i.kanji_count + '問']);
+  rows.push(['正解発表', '最大' + i.reveal_duration_sec + '秒（全員が「次へ」で即進行）']);
+  rows.push(['途中参加', i.allow_late_join ? '可（次の問題から）' : '不可']);
+  if (i.allow_late_join) rows.push(['順位', room.score_mode === 'average' ? '平均点' : '合計点']);
+  if (i.kanji_count > 0) rows.push(['漢字の書き取り（目安）', i.kanji_count + '問']);
   for (const [k, v] of rows) {
     const row = document.createElement('div');
     row.className = 'qz-info-row';
@@ -1251,7 +1257,7 @@ function renderPlayScreen(room, opts) {
 // ★ 追加：出題中の「延長申請」ボタンと、正解発表中の「次へ」ボタン（ホスト・参加者共通）。
 //   延長：参加者の51%以上が押すと、その問題の制限時間が+10秒（1問1回、サーバー側で判定）。
 //   次へ：全員が押すと即次の問題へ。押した人数ぶん発表の残り時間が縮む。
-//   次へボタンは、発表の経過時間に応じて右から左へ薄い色が広がる（tickQuizClocksが幅を更新）。
+//   次へボタンは、発表の経過時間に応じて右から左へ薄い色が広がる（qzNextFillLoop が rAF で幅を更新）。
 function renderVoteButtons(room, { answeredCountId, revealPanelId }) {
   const countEl = document.getElementById(answeredCountId);
   const panel = document.getElementById(revealPanelId);
@@ -1264,7 +1270,8 @@ function renderVoteButtons(room, { answeredCountId, revealPanelId }) {
     countEl.insertAdjacentElement('afterend', ex);
   }
   if (ex) {
-    if (room.state === 'question' && !room.spectating) {
+    // 回答済みの人は延長を申請できない（回答前の人だけが申請できる）
+    if (room.state === 'question' && !room.spectating && typeof room.your_answer === 'undefined') {
       ex.style.display = '';
       const done = room.extended;
       ex.disabled = !!(done || room.your_extend);
@@ -1288,7 +1295,7 @@ function renderVoteButtons(room, { answeredCountId, revealPanelId }) {
         (room.your_next ? '待機中…' : '次へ') + `　${room.next_count || 0}/${room.next_total || 0}人`;
       nx.dataset.startedAt = room.reveal_started_at || '';
       nx.dataset.limit = room.reveal_duration_sec ?? '';
-    } else { nx.style.display = 'none'; delete nx.dataset.startedAt; delete nx.dataset.limit; }
+    } else { nx.style.display = 'none'; delete nx.dataset.startedAt; delete nx.dataset.limit; delete nx.dataset.curPct; delete nx.dataset.curFor; }
   }
 }
 async function voteQuiz(path, btn) {
@@ -1452,12 +1459,6 @@ function tickQuizClocks() {
     const remain = Math.max(0, limit - (serverNow - started));
     el.style.transform = `scaleX(${limit > 0 ? remain / limit : 0})`;
   });
-  document.querySelectorAll('.qz-next-btn[data-started-at]').forEach(b => {
-    const started = Number(b.dataset.startedAt) * 1000, limit = Number(b.dataset.limit) * 1000;
-    if (!started || b.dataset.limit === '') return;
-    // 幅の更新は下の requestAnimationFrame ループ（qzNextFillLoop）が滑らかに追従させる
-    b.dataset.targetPct = limit > 0 ? Math.min(100, Math.max(0, (serverNow - started) / limit * 100)) : 100;
-  });
   tickCountdownNum(serverNow);
 }
 
@@ -1465,10 +1466,14 @@ function tickQuizClocks() {
 //   一気に縮み目標値がジャンプするので、表示値は目標へ指数的に近づけて急な飛びを避ける
 //   （戻りはしない）。
 function qzNextFillLoop() {
-  document.querySelectorAll('.qz-next-btn[data-target-pct]').forEach(b => {
+  const serverNow = Date.now() + quizClockOffsetMs;
+  document.querySelectorAll('.qz-next-btn[data-started-at]').forEach(b => {
     const fill = b.firstElementChild;
-    if (!fill) return;
-    const target = Number(b.dataset.targetPct);
+    const started = Number(b.dataset.startedAt) * 1000, limit = Number(b.dataset.limit) * 1000;
+    if (!fill || !started || b.dataset.limit === '') return;
+    // ★ 目標値はここで毎フレーム計算する（別タイマーで更新していた頃は、新しい発表の開始直後に
+    //   前回の古い目標値が残り、薄色が最初から半分近くまで跳ぶ不具合があった）
+    const target = limit > 0 ? Math.min(100, Math.max(0, (serverNow - started) / limit * 100)) : 100;
     let cur = Number(b.dataset.curPct);
     if (!isFinite(cur) || b.dataset.curFor !== b.dataset.startedAt) { cur = 0; b.dataset.curFor = b.dataset.startedAt; }
     if (target > cur) cur = Math.min(target, cur + (target - cur) * 0.18 + 0.05);
