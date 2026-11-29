@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["ShareApproval.js"]="75bcd18728";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["ShareApproval.js"]="abad33c33d";/*@end*/// ============================================================
 //  ShareApproval.js — 共有リンク発行の確認ページ用スクリプト
 //  ShareApproval.html から読み込む。DeleteApproval.jsとほぼ同じ構造。
 //  Discordの共有依頼DMに載っているリンク（?token=...）を開いた作成者本人が、

@@ -1148,6 +1148,6 @@ html, body {
   font-family: inherit; font-size: 16px; color: var(--text); background: var(--surface); outline: none;
 }
 .cm-comments-composer input:focus { border-color: var(--accent); }
-.cm-comments-composer .btn { padding: 8px 16px; border-radius: 999px; flex-shrink: 0; }
+.study-nav .cm-comments-composer .btn { flex: 0 0 auto; padding: 8px 16px; border-radius: 999px; }
 @keyframes cmCommentIn { from { transform: translateX(14px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cm-comment { animation: none; } }

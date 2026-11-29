@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="75bcd18728">
-<script src="/Version.js?v=75bcd18728"></script>
+<meta name="app-version" content="abad33c33d">
+<script src="/Version.js?v=abad33c33d"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>CardMaker — 学生勉強会web</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/Style.css?v=75bcd18728">
-<link rel="stylesheet" href="/Cardmaker.css?v=75bcd18728">
+<link rel="stylesheet" href="/Style.css?v=abad33c33d">
+<link rel="stylesheet" href="/Cardmaker.css?v=abad33c33d">
 <!-- ★ 追加：数式（分数・ルートなど）をきれいに表示するためのKaTeX -->
 <!-- ★ 更新（2026/08/20）：0.16.11に出力エスケープ不備の既知脆弱性（Snyk:
      SNYK-JS-KATEX-8647963, Medium）があったため0.16.21以降へ更新。
@@ -497,7 +497,7 @@ window.addEventListener('error', function (e) {
         <div class="cm-comments-composer" style="flex:0 0 100%;display:none" id="cm-comments-composer">
           <input type="text" id="cm-comments-input" maxlength="100" autocomplete="off"
                  placeholder="このカードにひとこと…（全員に見えます）"
-                 onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitCardComment();}">
+                 onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229){event.preventDefault();submitCardComment();}">
           <button type="button" class="btn btn-blue" id="cm-comments-send" onclick="submitCardComment()">送信</button>
         </div>
         <button class="btn btn-ghost" id="study-prev" onclick="studyMove(-1)" disabled>← 前へ</button>
@@ -873,13 +873,13 @@ window.addEventListener('error', function (e) {
   <button type="button" class="img-lightbox-close" id="img-lightbox-close" aria-label="閉じる">✕</button>
 </div>
 
-<script src="/Icons.js?v=75bcd18728"></script>
-<script src="/SwipeGuard.js?v=75bcd18728"></script>
-<script src="/Dropdown.js?v=75bcd18728"></script>
-<script src="/Common.js?v=75bcd18728"></script>
-<script src="/Cardmaker.js?v=75bcd18728"></script>
-<script src="/PendingDeleteCheck.js?v=75bcd18728"></script>
-<script src="/PendingShareCheck.js?v=75bcd18728"></script>
-<script src="/QuizRoomNotify.js?v=75bcd18728"></script>
+<script src="/Icons.js?v=abad33c33d"></script>
+<script src="/SwipeGuard.js?v=abad33c33d"></script>
+<script src="/Dropdown.js?v=abad33c33d"></script>
+<script src="/Common.js?v=abad33c33d"></script>
+<script src="/Cardmaker.js?v=abad33c33d"></script>
+<script src="/PendingDeleteCheck.js?v=abad33c33d"></script>
+<script src="/PendingShareCheck.js?v=abad33c33d"></script>
+<script src="/QuizRoomNotify.js?v=abad33c33d"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="75bcd18728";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="abad33c33d";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -6594,6 +6594,7 @@ function syncCardCommentComposer() {
   if (!composer) return;
   const canPost = !!cardCommentsCtx && isStudyAnswerShown();
   composer.style.display = canPost ? '' : 'none';
+  if (!canPost && composer.contains(document.activeElement)) document.activeElement.blur(); // 隠れた入力欄にフォーカスを残さない
   document.getElementById('cm-comments').classList.toggle('pop', canPost);
   const _e = cardCommentsCtx && cardCommentsCache[cardCommentsCtx.filename];
   const _n = _e ? (_e.map[cardCommentsCtx.key] || []).length : 0;
@@ -6629,7 +6630,7 @@ async function submitCardComment() {
     });
     const data = await res.json();
     if (data.ok) {
-      input.value = '';
+      if (cardCommentsCtx && cardCommentsCtx.filename === ctx.filename && cardCommentsCtx.key === ctx.key) input.value = ''; // 投稿中に別カードへ移っていたら、そちらの書きかけは消さない
       cardCommentsExpanded = false;
       applyCardComments(ctx, data.comments || []);
     } else if (data.error === 'too_fast') {
