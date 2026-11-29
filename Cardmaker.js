@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="66ce97e74f";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="58d63bc9fa";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -1310,7 +1310,7 @@ function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   window.scrollTo(0, 0);
-  if (wasStudying) finishAutoTimerIfPending(); // ★ 追加：途中で学習を終えたので、自動計測していれば止めて記録する
+  if (wasStudying) endCardPlay(); // ★ 追加：途中で学習を終えたので、プレイ時間を確定して保存する
   if (id === 'list' && wasStudying) {
     // ★ プレイ画面から戻るだけのときは、デッキ・フォルダ・並び順・学習データを
     //   サーバーから取り直さない（プレイ中に一覧側のデータは変わっておらず、変わったとしても
@@ -4897,197 +4897,69 @@ function updateUnderstandingBadgeForCurrentCard() {
   badge.style.display = '';
 }
 
-// ★ 追加：CardMakerでデッキ／フォルダをプレイし始めたとき、勉強ログ（StudyLog）の
-//   タイマーが動いていなければ自動的に計測を開始する。
-//   ・既に計測中／休憩中（＝本人が既に何か計測している最中）なら横取りしない
-//     （"idle"のときだけ開始する）。
-//   ・開始できたら、そのメモ欄に引き継ぐテキストをlocalStorageに控えておく
-//     （StudyLog.js側は別ページなのでここのDOMは触れない。StudyLog.jsの
-//     consumePendingTimerMemo()が「停止」して確認画面を出すときに読み取り、
-//     メモ欄へ自動入力する）。
-//   ・完全にベストエフォート：ログインしていない／通信に失敗した場合は
-//     何もせず、プレイ自体は止めない。
-let autoStartInFlight = null; // 開始処理の完了待ち（完了前に画面を離れても取りこぼさないため）
-function maybeAutoStartStudyTimer(memo, subject) {
-  const p = _autoStartStudyTimer(memo, subject).finally(() => { if (autoStartInFlight === p) autoStartInFlight = null; });
-  autoStartInFlight = p;
-  return p;
+// ★ 追加（2026/11/29）：CardMakerのプレイ時間は、勉強タイマー(StudyLog)とは完全に別のカウントで測る。
+//   ・プレイ開始で card_play_start（サーバーが、動いている勉強タイマーを一時停止して別カウントを開始）。
+//   ・プレイ終了（完走／画面を離れる）で card_play_end（サーバーが即座に勉強ログへ保存し、止めていた勉強タイマーを再開）。
+//   ・プレイ中は30秒ごとに生存通知（heartbeat）を送る。閉じられて通知が途絶えたら、サーバーが数分以内に自動で確定・保存する。
+//   ・画面が隠れたら一時停止、戻ったら再開。時間はサーバー時計だけで数える（ここから所要時間は送らない）。
+//   ・完全にベストエフォート：失敗してもプレイ自体は止めない。
+let cardSess = null; // {id, p, ended}
+let cardBeatTimer = null;
+function cardPlayPost(ep, extra, keepalive) {
+  const session = getLoginSession();
+  if (!session || !session.session_token || !GUILD_ID) return Promise.resolve(null);
+  return fetch(`${API_BASE}${ep}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!keepalive,
+    body: JSON.stringify(Object.assign({ guild_id: GUILD_ID, session_token: session.session_token }, extra || {})),
+    signal: keepalive ? undefined : AbortSignal.timeout(8000),
+  }).then(r => r.json()).catch(() => null);
 }
-async function _autoStartStudyTimer(memo, subject) {
-  let markerTs = null; // この関数が目印を置いた時刻（置く前の失敗で既存の目印を消さないため）
-  try {
-    const session = getLoginSession();
-    if (!session || !session.session_token || !GUILD_ID) return;
-    const qs = new URLSearchParams({ guild_id: GUILD_ID });
-    const stateRes = await fetch(`${API_BASE}timer_state?${qs.toString()}`, {
-      cache: 'no-store', signal: AbortSignal.timeout(5000),
-      headers: { 'Authorization': 'Bearer ' + session.session_token },
-    });
-    const state = await stateRes.json();
-    if (!state.ok) return;
-    // ★ 一時停止中（休憩・止め忘れ）なら、CardMakerのプレイをきっかけに再開してその計測に合流する。
-    //   計測中ならそのまま（横取りしない）。
-    if (state.state === 'paused') {
-      // 前回のCardMaker自動計測が一時停止のまま残っている場合（アプリを閉じた等）は、その目印（メモ・科目・合流前の累計）を保ったまま再開する。
-      let prev = null;
-      try { prev = JSON.parse(localStorage.getItem('cm_pending_timer_memo') || 'null'); } catch (e) {}
-      if (prev && prev.timer_id != null && prev.timer_id === state.timer_id) {
-        const r0 = await fetch(`${API_BASE}timer_resume`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: state.timer_id }),
-          signal: AbortSignal.timeout(5000),
-        });
-        await r0.json();
-        return;
-      }
-      markerTs = Date.now();
-      localStorage.setItem('cm_pending_timer_memo', JSON.stringify({ memo, subject: subject || null, ts: markerTs, timer_id: state.timer_id, base_sec: state.accumulated_sec || 0 })); // base_sec=合流前に溜まっていた分（別の科目かもしれないのでこのプレイの記録には含めない）
-      const resRes = await fetch(`${API_BASE}timer_resume`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: state.timer_id }),
-        signal: AbortSignal.timeout(5000),
-      });
-      const resumed = await resRes.json();
-      if (!resumed.ok) { localStorage.removeItem('cm_pending_timer_memo'); return; }
-      return;
-    }
-    if (state.state !== 'idle') return; // 計測中なら何もしない
-
-    // ★ 開始リクエストを送る「前」に目印を置く。応答待ちの間に画面を閉じたり戻ったり
-    //   しても、片付け側（finishAutoTimerIfPending）が必ずこの目印を見つけられる
-    //   （後置きだと、サーバーだけ開始済みで目印が無いまま計測が回り続けていた）。
-    markerTs = Date.now();
-    localStorage.setItem('cm_pending_timer_memo', JSON.stringify({ memo, subject: subject || null, ts: markerTs }));
-    const startRes = await fetch(`${API_BASE}timer_start`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token }),
-      signal: AbortSignal.timeout(5000),
-    });
-    const started = await startRes.json();
-    if (!started.ok) { localStorage.removeItem('cm_pending_timer_memo'); return; }
-    adoptTimerId(markerTs, started.timer_id, started.created === true); // どの計測かを目印に控える（片付け時に照合する）
-    // ★ 目印は停止・保存されるまでlocalStorageに残す（finishAutoTimerIfPending参照）。
-  } catch (e) {
-    // 通信失敗（タイムアウト等）：サーバーが開始したかどうか分からない。
-    // 開始リクエストが遅れて届く場合があるので、少し待って2回確認し、
-    // 2回とも未開始(idle)のときだけ目印を消す（動いていれば目印は残す）。
-    // この確認が終わるまで終了処理(finishAutoTimerIfPending)は待つ（autoStartInFlight経由）。
-    if (markerTs != null) await reconcileUnconfirmedMarker(markerTs);
-  } // プレイ自体は止めない
+let lastCardArgs = { title: '', subject: null };
+function startCardPlay(title, subject) {
+  lastCardArgs = { title, subject };
+  endCardPlay(); // 前のプレイが残っていれば先に確定する
+  const s = { id: null, ended: false, title, subject };
+  cardSess = s;
+  s.p = (async () => {
+    const r = await cardPlayPost('card_play_start', { title: title || '', subject: subject || null });
+    if (r && r.ok) s.id = r.session_id;
+    if (s.ended && s.id) cardPlayPost('card_play_end', { session_id: s.id }); // 開始の応答待ち中に終わった分
+  })();
+  if (cardBeatTimer) clearInterval(cardBeatTimer);
+  cardBeatTimer = setInterval(() => {
+    if (!cardSess || cardSess.ended || !cardSess.id || document.visibilityState !== 'visible') return;
+    cardPlayPost('card_play_heartbeat', { session_id: cardSess.id }).then(restartCardPlayIfLost);
+  }, 30000);
 }
-
-// 目印（ts一致のもの）に計測ID(timer_id)を書き込む。IDが無い（古いサーバー）場合は何もしない。
-function adoptTimerId(ts, timerId, certain) {
-  if (timerId == null) return;
-  try {
-    const m = JSON.parse(localStorage.getItem('cm_pending_timer_memo') || 'null');
-    if (m && m.ts === ts && m.timer_id == null && (certain || timerId >= ts - 30000)) { m.timer_id = timerId; localStorage.setItem('cm_pending_timer_memo', JSON.stringify(m)); }
-  } catch (e) {}
-}
-
-// 開始通信が失敗した目印が、本当に不要（サーバー未開始）かを確かめて片付ける。
-// 自分(ts)が置いた目印だけを対象にする（その後に別のプレイが置いた目印は消さない）。
-async function reconcileUnconfirmedMarker(ts) {
-  const sameMarker = () => {
-    try { const m = JSON.parse(localStorage.getItem('cm_pending_timer_memo') || 'null'); return !!m && m.ts === ts; } catch (e) { return false; }
-  };
-  const fetchState = async () => {
-    const s = getLoginSession();
-    if (!s || !s.session_token || !GUILD_ID) return null;
-    const r = await fetch(`${API_BASE}timer_state?${new URLSearchParams({ guild_id: GUILD_ID })}`, {
-      cache: 'no-store', signal: AbortSignal.timeout(5000),
-      headers: { 'Authorization': 'Bearer ' + s.session_token },
-    });
-    return r.json();
-  };
-  try {
-    for (let i = 0; i < 2; i++) {
-      if (i > 0) await new Promise(res => setTimeout(res, 6000));
-      if (!sameMarker()) return;
-      const st = await fetchState();
-      if (!st || !st.ok) return; // 確認できない → 目印は残す
-      if (st.state !== 'idle') { adoptTimerId(ts, st.timer_id); return; } // 動いている／休憩中 → 開始は成功していた。その計測を目印に紐付ける
-    }
-    if (sameMarker()) localStorage.removeItem('cm_pending_timer_memo');
-  } catch (e) {}
-}
-
-// ★ 追加：CardMakerでの学習が終わったとき（最後まで完走 or 途中で画面を離れた）、
-//   このプレイがきっかけで自動開始したタイマー（cm_pending_timer_memoが目印）が
-//   まだ動いていれば、自動的に止めて勉強ログへ記録する。
-//   ・「途中終了だとカウントされ続けてしまう」という指摘を受けて追加。
-//   ・科目（deck.subject）が分からない場合、/add_study_logは科目必須のため
-//     自動保存できない。その場合はサーバー側を「一時停止」のままにしておき
-//     （記録は失わない）、次にStudyLogを開いたときに手動で保存できるように
-//     しておく（そこでもメモ・分かっていれば科目は自動入力される）。
-//   ・完全にベストエフォート：途中で失敗しても、サーバー側は「一時停止」の
-//     ままなのでデータは失われない（後でStudyLog側から手動で扱える）。
-let autoPausedByHide = false; // 画面が隠れたため自動計測を一時停止中かどうか
-
-// ★ スリープ／アプリ切り替えで画面が隠れたら、CardMaker発の自動計測だけを一時停止し、
-//   戻ってきたとき学習画面がまだ開いていれば再開する（止め忘れで「学習中」のまま残るのを防ぐ）。
-//   手動で始めたタイマー（cm_pending_timer_memoが無い）には触らない。
-function autoTimerIdFromMarker() {
-  try { const m = JSON.parse(localStorage.getItem('cm_pending_timer_memo') || 'null'); return m && m.timer_id != null ? m.timer_id : undefined; } catch (e) { return undefined; }
-}
-function hasAutoTimerPending() {
-  try { return !!JSON.parse(localStorage.getItem('cm_pending_timer_memo') || 'null'); } catch (e) { return false; }
+// サーバー側で確定済み（別画面での勉強タイマー操作・長時間の中断など）で記録が途切れたら、学習画面にいる限り新しく始め直す
+function restartCardPlayIfLost(r) {
+  const s = cardSess;
+  if (r && r.ok === false && r.error === 'no_session' && s && !s.ended && studyScreenActive()) startCardPlay(s.title, s.subject);
 }
 function studyScreenActive() {
   return !!document.getElementById('screen-study')?.classList.contains('active');
 }
-let hiddenAtMs = null; // 画面が隠れた時刻（戻ったとき離席時間をサーバーへ伝えて、一時停止の通知遅れによる過大計上を補正する）
-document.addEventListener('visibilitychange', async () => {
-  try {
-    const session = getLoginSession();
-    if (!session || !session.session_token || !GUILD_ID) return;
-    const awayMs = (document.visibilityState === 'visible' && hiddenAtMs != null) ? Date.now() - hiddenAtMs : 0;
-    const hideTs = hiddenAtMs; // 今回の一時停止／再開が対応する「隠れた時刻」（サーバーが照合に使う）
-    if (document.visibilityState === 'hidden') { if (hiddenAtMs == null) hiddenAtMs = Date.now(); } else hiddenAtMs = null;
-    const hideTsNow = document.visibilityState === 'hidden' ? hiddenAtMs : hideTs;
-    const body = JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: autoTimerIdFromMarker(), away_ms: awayMs > 0 ? awayMs : undefined, hide_ts: hideTsNow != null ? hideTsNow : undefined });
-    const post = (ep) => fetch(`${API_BASE}${ep}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true,
-    }).then(r => r.json());
-    if (document.visibilityState === 'hidden') {
-      if (!studyScreenActive() || !hasAutoTimerPending() || autoPausedByHide) return;
-      autoPausedByHide = true;
-      // 一時停止が通らなかった（開始より先に届いた等）場合は、閉じるとき（pagehide）に再試行できるよう戻す
-      post('timer_pause').then(r => { if (r && !r.ok) autoPausedByHide = false; }).catch(() => { autoPausedByHide = false; });
-    } else if (autoPausedByHide) {
-      if (!studyScreenActive()) { finishAutoTimerIfPending(); return; }
-      if (!hasAutoTimerPending()) { autoPausedByHide = false; return; } // 目印が消えていれば自分の計測ではない
-      // ★ 再開が確定する（成功、または「一時停止中ではない」と確定）まで、フラグは立てたままにする。
-      //   通信失敗で再開できなかったとき、フラグを先に落としていると、一時停止のまま残った計測を
-      //   終了処理が見落として、自動記録が漏れていた。
-      // 隠れる直前の一時停止がまだ届いていない場合や通信失敗に備え、最大2回まで待って再試行する
-      let r = await post('timer_resume').catch(() => null);
-      for (let n = 0; n < 2 && (!r || (!r.ok && r.error === 'not_paused')); n++) {
-        await new Promise(res => setTimeout(res, 1500));
-        if (document.visibilityState !== 'visible') return; // また隠れた：次の「戻った」時に任せる（フラグは立てたまま）
-        r = await post('timer_resume').catch(() => null);
-      }
-      if (r && (r.ok || r.error === 'not_paused')) autoPausedByHide = false;
-    }
-  } catch (e) {}
+function endCardPlay(keepalive) {
+  const s = cardSess;
+  if (!s || s.ended) return;
+  s.ended = true; cardSess = null;
+  if (cardBeatTimer) { clearInterval(cardBeatTimer); cardBeatTimer = null; }
+  if (s.id) cardPlayPost('card_play_end', { session_id: s.id }, keepalive);
+}
+document.addEventListener('visibilitychange', () => {
+  const s = cardSess;
+  if (!s || s.ended || !s.id) return;
+  const hidden = document.visibilityState === 'hidden';
+  cardPlayPost(hidden ? 'card_play_pause' : 'card_play_resume', { session_id: s.id }, true).then(r => { if (!hidden) restartCardPlayIfLost(r); });
 });
+// iOS等では閉じる操作でvisibilitychangeしか届かないことがあるが、pagehideが来たら確実に終了を送る（来なくてもサーバーが通知途絶で自動確定する）
+window.addEventListener('pagehide', () => endCardPlay(true));
 
-// ★ iOS等では閉じる操作でvisibilitychangeが届かずpagehideだけのことがあるため、同じ一時停止を送る。
-window.addEventListener('pagehide', () => {
-  try {
-    const session = getLoginSession();
-    if (!session || !session.session_token || !GUILD_ID) return;
-    if (!studyScreenActive() || !hasAutoTimerPending() || autoPausedByHide) return;
-    autoPausedByHide = true;
-    if (hiddenAtMs == null) hiddenAtMs = Date.now();
-    fetch(`${API_BASE}timer_pause`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ guild_id: GUILD_ID, session_token: session.session_token, timer_id: autoTimerIdFromMarker(), hide_ts: hiddenAtMs }),
-    }).catch(() => {});
-  } catch (e) {}
-});
-
-async function finishAutoTimerIfPending() {
+// ── 旧方式（勉強タイマーを自動開始していた版）の後始末（この版のみ。次の版で削除） ──
+//   更新前に自動開始された計測の目印(cm_pending_timer_memo)が残っている端末で、一度だけ従来の終了処理を走らせて片付ける。
+let autoStartInFlight = null;
+let autoPausedByHide = false;
+async function finishLegacyAutoTimer() {
   try {
     if (autoStartInFlight) { try { await autoStartInFlight; } catch (e) {} } // 開始処理の完了を待つ
     const raw = localStorage.getItem('cm_pending_timer_memo');
@@ -5183,6 +5055,9 @@ async function finishAutoTimerIfPending() {
     // 後でStudyLog側から手動保存／破棄できる（データは失われない）。
   } catch (e) {} // ベストエフォート：失敗してもプレイの終了自体は止めない
 }
+
+
+setTimeout(() => { try { if (localStorage.getItem('cm_pending_timer_memo')) finishLegacyAutoTimer(); } catch (e) {} }, 3000);
 
 // ★ 学習の続きから再開するための進捗保存・読込・削除
 //   ・デッキ / フォルダそれぞれ独立したキーで保存する
@@ -5682,7 +5557,7 @@ async function startStudyMode(mode) {
   loadUnderstandingBadge(); // ★ 追加：みんなの「わかる率」を右上に読み込む（非同期・表示はブロックしない）
   // ★ 追加：勉強ログのタイマーが止まっていれば自動計測を始める（非同期・表示はブロックしない）。
   //   科目はプレイ中のデッキのもの（フォルダをまとめてプレイ中は科目が1つに定まらないため無し）を引き継ぐ。
-  maybeAutoStartStudyTimer(`CardMaker「${studyBaseTitle}」をプレイ`, studyIsFolder ? null : (quizDeck && quizDeck.subject));
+  startCardPlay(studyBaseTitle, studyIsFolder ? null : (quizDeck && quizDeck.subject));
 }
 
 // ============================================================
@@ -6430,7 +6305,7 @@ function renderStudyCard() {
   const progressId = studyIsFolder ? studyFolderId : studyDeckId;
   if (studyIdx >= studyCards.length) {
     updateUnderstandingBadgeForCurrentCard(); // ★ 追加：完了画面には「今のカード」が無いので隠す
-    finishAutoTimerIfPending(); // ★ 追加：最後まで完走したので、自動計測していれば止めて記録する
+    endCardPlay(); // ★ 追加：最後まで完走したので、プレイ時間を確定して保存する
     document.getElementById('study-content').style.display = 'none';
     document.getElementById('study-done').style.display    = 'flex';
     document.getElementById('study-prog-fill').style.width  = '100%';
@@ -6634,6 +6509,7 @@ function studyMove(dir) {
 }
 
 function shuffleStudy() {
+  if (!cardSess && studyScreenActive()) startCardPlay(lastCardArgs.title, lastCardArgs.subject);
   for (let i=studyCards.length-1;i>0;i--) {
     const j = Math.floor(Math.random()*(i+1));
     [studyCards[i],studyCards[j]]=[studyCards[j],studyCards[i]];
@@ -7796,6 +7672,7 @@ async function forceRefreshOnReturn() {
 // bfcacheから復元された場合（persisted === true）に発火
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) forceRefreshOnReturn();
+  if (e.persisted && !cardSess && studyScreenActive()) startCardPlay(lastCardArgs.title, lastCardArgs.subject); // pagehideで閉じたプレイを再開
   // ★ 追加：ページ遷移ローディングの表示が残ったまま（＝他ページに移動しかけた
   //   状態のまま）bfcacheに入っていた場合、「戻る」で復元したときに画面が
   //   ローディングで覆われたまま固まって見えてしまうのを防ぐ。

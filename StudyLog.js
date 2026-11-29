@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["StudyLog.js"]="66ce97e74f";/*@end*/// ============================================================ 754
+/*@ver*/(window.__jsVer=window.__jsVer||{})["StudyLog.js"]="58d63bc9fa";/*@end*/// ============================================================ 754
 //  StudyLog.js — 勉強ログ専用スクリプト
 //  ポイントは GitHub (points_{guild_id}.json) でサーバー管理
 //  → 累計ポイントはヘッダーバッジに表示
@@ -846,7 +846,8 @@ function renderStudyingNow() {
     studyingNow.map(function(s) {
       var nickname = nicknameMap[s.student_id] || s.nickname || s.student_id;
       var youBadge = s.student_id === STUDENT.id ? '<span class="sl-you-badge">あなた</span>' : "";
-      return '<span class="sl-studying-chip"><span class="sl-studying-dot"></span>' + esc(nickname) + youBadge + '</span>';
+      var cardTag = s.kind === "card" ? '<span class="sl-you-badge" title="' + esc(s.title || "") + '">CardMaker</span>' : "";
+      return '<span class="sl-studying-chip"><span class="sl-studying-dot"></span>' + esc(nickname) + youBadge + cardTag + '</span>';
     }).join("") +
   '</div>';
 }
@@ -1753,7 +1754,9 @@ async function timerStart() {
       document.getElementById("btn-stop").disabled   = false;
       document.getElementById("btn-pause").textContent    = "▶ 再開";
       document.getElementById("timer-status").textContent =
-        res.pause_reason === "checkpoint"
+        res.pause_reason === "card"
+          ? "休憩中...（CardMakerをプレイ中のため一時停止しています。プレイが終わると自動で再開します）"
+          : res.pause_reason === "checkpoint"
           ? "休憩中...（3時間経過したため自動的に休憩にしました。再開すると続きから計測できます）"
           : "休憩中...（他の端末で開始された記録に接続しました）";
       updateTimerUI();
@@ -1970,7 +1973,9 @@ async function restoreTimer() {
   if (res.state === "paused") {
     document.getElementById("btn-pause").textContent    = "▶ 再開";
     document.getElementById("timer-status").textContent =
-      res.pause_reason === "checkpoint"
+      res.pause_reason === "card"
+        ? "休憩中...（CardMakerをプレイ中のため一時停止しています。プレイが終わると自動で再開します）"
+        : res.pause_reason === "checkpoint"
         ? "休憩中...（3時間経過したため自動的に休憩にしました。再開すると続きから計測できます）"
         : "休憩中...（離れていた間も保持されていました）";
     startSyncPolling();
