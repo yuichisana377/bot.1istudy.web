@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="27109b7c7b">
-<script src="/Version.js?v=27109b7c7b"></script>
+<meta name="app-version" content="d22fbf9221">
+<script src="/Version.js?v=d22fbf9221"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>みんなでクイズ</title>
 <!-- ★ CardMakerと見た目を揃えるため、独自のGoogle Fontsは使わず
      共通スタイル（Style.css）をCardmaker.htmlと同じ順序で読み込む -->
-<link rel="stylesheet" href="/Style.css?v=27109b7c7b">
-<link rel="stylesheet" href="Quiz.css?v=27109b7c7b">
+<link rel="stylesheet" href="/Style.css?v=d22fbf9221">
+<link rel="stylesheet" href="Quiz.css?v=d22fbf9221">
 </head>
 <body>
 <div id="js-fail-fallback" style="position:fixed;inset:0;z-index:999999;background:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:sans-serif;">
@@ -288,10 +288,11 @@ window.addEventListener('error', function (e) {
     <p class="qz-label">参加者は「参加する」からこのクイズを選べます</p>
     <!-- ★ 追加：参加URL（ログイン済みならそのまま参加、未ログインならニックネームだけで参加できる） -->
     <p class="qz-hint">またはこのURLを送ってください（ログインしていない人もニックネームだけで参加できます）</p>
-    <div class="qz-qr" id="hl-qr"></div>
+    <div class="qz-qr" id="hl-qr" hidden></div>
     <div class="qz-join-url" id="hl-url"></div>
     <div class="qz-share-row">
-      <button class="qz-cta" id="hl-copy-btn" type="button" onclick="copyJoinUrl('hl-copy-btn')">参加URLをコピー</button>
+      <button class="qz-cta qz-share-main" id="hl-copy-btn" type="button" onclick="copyJoinUrl('hl-copy-btn')">参加URLをコピー</button>
+      <button class="qz-cta qz-cta-sub qz-share-qr" type="button" onclick="toggleJoinQr('hl-qr', this)">QRコード</button>
       <button class="qz-cta qz-cta-sub" type="button" onclick="shareJoinUrl()">Discord</button>
       <button class="qz-cta qz-cta-sub" type="button" onclick="shareJoinUrlLine()">LINE</button>
     </div>
@@ -410,9 +411,10 @@ window.addEventListener('error', function (e) {
     <p class="qz-label" id="pl-status">ホストが開始するのを待っています…</p>
     <div class="qz-info-box" id="pl-info"></div>
     <p class="qz-hint">友だちを誘うときはこのQRコードかURLを送れます</p>
-    <div class="qz-qr" id="pl-qr"></div>
+    <div class="qz-qr" id="pl-qr" hidden></div>
     <div class="qz-share-row">
-      <button class="qz-cta" id="pl-copy-btn" type="button" onclick="copyJoinUrl('pl-copy-btn')">参加URLをコピー</button>
+      <button class="qz-cta qz-share-main" id="pl-copy-btn" type="button" onclick="copyJoinUrl('pl-copy-btn')">参加URLをコピー</button>
+      <button class="qz-cta qz-cta-sub qz-share-qr" type="button" onclick="toggleJoinQr('pl-qr', this)">QRコード</button>
       <button class="qz-cta qz-cta-sub" type="button" onclick="shareJoinUrl()">Discord</button>
       <button class="qz-cta qz-cta-sub" type="button" onclick="shareJoinUrlLine()">LINE</button>
     </div>
@@ -464,14 +466,14 @@ window.addEventListener('error', function (e) {
   </div>
 </div>
 
-<script src="/Icons.js?v=27109b7c7b"></script>
-<script src="/SwipeGuard.js?v=27109b7c7b"></script>
-<script src="/Dialog.js?v=27109b7c7b"></script>
-<script src="/Dropdown.js?v=27109b7c7b"></script>
-<script src="/Qr.js?v=27109b7c7b"></script>
-<script src="/Common.js?v=27109b7c7b"></script>
-<script src="QuizFx.js?v=27109b7c7b"></script>
-<script src="Quiz.js?v=27109b7c7b"></script>
+<script src="/Icons.js?v=d22fbf9221"></script>
+<script src="/SwipeGuard.js?v=d22fbf9221"></script>
+<script src="/Dialog.js?v=d22fbf9221"></script>
+<script src="/Dropdown.js?v=d22fbf9221"></script>
+<script src="/Qr.js?v=d22fbf9221"></script>
+<script src="/Common.js?v=d22fbf9221"></script>
+<script src="QuizFx.js?v=d22fbf9221"></script>
+<script src="Quiz.js?v=d22fbf9221"></script>
 <div class="site-credit">Made with Claude (Anthropic)</div>
 </body>
 </html>

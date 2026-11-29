@@ -186,7 +186,7 @@ input, select{ font-family:inherit; }
 .qz-share-row .qz-cta{ flex:1 1 140px; margin:0; height:auto; min-height:48px; padding:6px 12px; }
 .qz-share-row .qz-cta-sub{ background:var(--surface,#f1f5f9); color:var(--text,#0f172a); border:1.5px solid var(--border,#cbd5e1); box-shadow:none; }
 .qz-qr{ display:flex; justify-content:center; width:100%; }
-.qz-qr:empty{ display:none; }
+.qz-qr:empty, .qz-qr[hidden]{ display:none; }
 .qz-qr svg{ width:180px; height:180px; max-width:60vw; max-height:60vw; border-radius:12px; border:1.5px solid var(--border,#cbd5e1); background:#fff; }
 .qz-join-url{ width:100%; word-break:break-all; font-size:12px; color:var(--text-secondary); background:var(--surface,#f1f5f9); border-radius:10px; padding:8px 10px; text-align:left; user-select:all; }
 .qz-cta:disabled{ opacity:.4; cursor:not-allowed; }
@@ -735,7 +735,8 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-review-choice.is-yours:not(.is-correct){ background:rgba(239,68,68,.15); }
 
 /* 共有ボタン：上段にURLコピー、下段は左Discord・右LINE */
-.qz-share-row .qz-cta:first-child{ flex:1 1 100%; }
+.qz-share-row .qz-share-main{ flex:2 1 0; }
+.qz-share-row .qz-share-qr{ flex:1 1 0; }
 .qz-share-row .qz-cta-sub{ flex:1 1 calc(50% - 4px); }
 
 /* 延長申請・次へボタン */

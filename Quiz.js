@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="27109b7c7b";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="d22fbf9221";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1005,7 +1005,15 @@ function renderLobby(room) {
   }
 }
 
-// ★ 追加：参加URLのQRコードを表示する（別の端末のカメラで読み取ってもらう用）。
+// ★ 追加：「QRコード」ボタンで表示／非表示を切り替える（普段は隠して画面を広く使う）
+function toggleJoinQr(boxId, btn) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  renderJoinQr(boxId);
+  box.hidden = !box.hidden;
+  if (btn) btn.textContent = box.hidden ? 'QRコード' : 'QRを隠す';
+}
+// ★ 追加：参加URLのQRコードを作る（別の端末のカメラで読み取ってもらう用）。
 //   ロビーはポーリングで何度も描き直されるので、URLが変わったときだけ作り直す。
 //   Qr.js が読み込めなかった場合は何も出さない（URL・コピー・共有ボタンはそのまま使える）。
 function renderJoinQr(boxId) {
