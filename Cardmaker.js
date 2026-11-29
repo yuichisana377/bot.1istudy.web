@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="a81478d816";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="95ac78b993";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -3436,9 +3436,15 @@ async function publishDeck(deckId, isComplete = true) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
+    const _pubBody = JSON.stringify(body);
+    if (deckBodyTooLarge(_pubBody)) {
+      clearTimeout(timer);
+      showBanner('画像が多すぎて公開できません（約30MB超）。画像を減らすか、デッキを分けてください', '#fee2e2', '#991b1b', Icons.html('save', {size:15}));
+      return;
+    }
     const res  = await fetch(`${API_BASE}save_cards`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: controller.signal,
+      body: _pubBody, signal: controller.signal,
     });
     clearTimeout(timer);
     const data = await res.json();
@@ -4587,16 +4593,27 @@ async function waitForPendingSync(deckId) {
   if (pending) { try { await pending; } catch(e) {} }
 }
 
+// ★ サーバー（bot.py MAX_CONTENT_LENGTH=32MB）の上限を超える本文は、送っても413で
+//   弾かれ、しかも毎回デッキ全体を送るため以後ずっと同期できなくなる。送る前に判定して
+//   原因（画像が多すぎる）を案内する。余裕を見て30MBを上限とする。
+const DECK_BODY_MAX_BYTES = 30 * 1024 * 1024;
+const deckTooLargeWarned = new Set();
+function deckBodyTooLarge(bodyStr) {
+  return new Blob([bodyStr]).size > DECK_BODY_MAX_BYTES;
+}
+function warnDeckTooLarge(deckKey) {
+  if (deckTooLargeWarned.has(deckKey)) return; // 背景同期で毎回出さない
+  deckTooLargeWarned.add(deckKey);
+  showBanner('このデッキは画像が多すぎて同期できません（約30MB超）。画像を減らすか、デッキを分けてください', '#fee2e2', '#991b1b', Icons.html('save', {size:15}));
+}
+
 // ★ 公開済みデッキの内容をサーバーに反映する共通処理（通知なし）
 async function syncDeckToServer(deck) {
   try {
     if (deck.filename && deck.cardsLoaded === false) return false; // 本体を外した状態では送らない（0枚上書き防止）
     const cards = serverPayloadCards(deck); // ★ choices/correct_indicesも含めて画像も同期する
     const session = getLoginSession();
-    const res = await fetch(`${API_BASE}save_cards`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const _syncBody = JSON.stringify({
         name: deck.name,
         cards,
         filename: deck.filename,
@@ -4611,7 +4628,12 @@ async function syncDeckToServer(deck) {
         incomplete: !!deck.incomplete, // ★ 未完成フラグを維持したままサーバーへ反映する
         kanji_mode: deck.kanjiMode || null, // ★ 漢字デッキかどうか
         choice_mode: deckChoiceModeForServer(deck), // ★ 多肢選択デッキかどうかを維持したまま反映する
-      }),
+    });
+    if (deckBodyTooLarge(_syncBody)) { warnDeckTooLarge(deck.id || deck.filename || deck.name); return false; }
+    const res = await fetch(`${API_BASE}save_cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: _syncBody,
       signal: AbortSignal.timeout(10000),
     });
     const data = await res.json();
