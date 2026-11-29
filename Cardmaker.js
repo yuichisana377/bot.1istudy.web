@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="b6fb5f1bf6";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="3e3601d8f7";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -5973,7 +5973,7 @@ function currentStudyChoiceEntry(card) {
   }
   if (!studyFourChoice) return null;
   const e = studyChoicesMap.get(cardKey(card));
-  return e ? { choices: e.choices, correctIndices: [e.correctIndex] } : null;
+  return e ? { choices: e.choices, correctIndices: [e.correctIndex], ai: true } : null; // ai:true＝AI生成の4択（報告ボタンの表示対象）
 }
 
 function renderStudyChoices(entry) {
@@ -5988,6 +5988,52 @@ function renderStudyChoices(entry) {
   entry.choices.forEach((c, i) => setMathText(document.getElementById(`study-choice-text-${i}`), c));
   // ★ 複数正解モードだけ、選び終えてから確定するための送信ボタンを出す（みんなでクイズと同じ考え方）
   document.getElementById('study-choice-submit-wrap').style.display = isMulti ? '' : 'none';
+  // ★ AI生成の4択（通常プレイ）だけ「選択肢を報告」ボタンを出す。報告済みのカードは押せない表示にする。
+  const repWrap = document.getElementById('study-choice-report-wrap');
+  const card = studyCards[studyIdx];
+  repWrap.style.display = entry.ai ? '' : 'none';
+  const repBtn = document.getElementById('study-choice-report-btn');
+  const done = !!card && _reportedChoiceKeys.has(cardKey(card));
+  repBtn.disabled = done;
+  repBtn.textContent = done ? '報告済み' : 'この選択肢を報告';
+}
+
+// ★ 追加：4択の選択肢を管理者（管理ログチャンネル）へ報告する
+const _reportedChoiceKeys = new Set();
+async function reportStudyChoices() {
+  const card = studyCards[studyIdx];
+  const entry = card && currentStudyChoiceEntry(card);
+  if (!entry || !entry.ai) return;
+  const key = cardKey(card);
+  if (_reportedChoiceKeys.has(key)) return;
+  const ok = await showCmConfirm({ title: 'この選択肢を報告しますか？', desc: 'デッキ名・問題番号・問題・答え・選択肢が管理者に送られます。', okLabel: '報告する' });
+  if (!ok) return;
+  const session = getLoginSession();
+  if (!session) return;
+  const deck = decks.find(d => (d.cards || []).some(c => cardKey(c) === key));
+  const number = deck ? deck.cards.findIndex(c => cardKey(c) === key) + 1 : 0;
+  const btn = document.getElementById('study-choice-report-btn');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}report_choices`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        guild_id: GUILD_ID, session_token: session.session_token,
+        deck_name: deck ? deck.name : '', card_number: number,
+        question: ((studyReverse ? card.answer : card.question) || '').trim(),
+        answer: entry.choices[entry.correctIndices[0]],
+        choices: entry.choices,
+      }),
+    });
+    const data = await res.json();
+    if (!data || !data.ok) throw new Error('failed');
+    _reportedChoiceKeys.add(key);
+    btn.textContent = '報告済み';
+    showCmAlert({ title: '報告しました', desc: 'ありがとうございます。管理者が確認します。' });
+  } catch (e) {
+    btn.disabled = false;
+    showCmAlert({ title: '報告できませんでした', desc: '時間を置いてもう一度お試しください。' });
+  }
 }
 
 // ★ 追加：複数正解モードで、選択肢のON/OFFを切り替える（まだ回答は確定しない）
