@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="abad33c33d";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="4640177251";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -480,7 +480,7 @@ function setBonusMode(mode) {
 // ★ 追加：host-setup画面の説明文に、詳細設定で変更した出題時間・発表時間を反映する。
 function updateTimingHint() {
   const timeLimit = document.getElementById('hs-time-limit').value || 20;
-  const revealDuration = document.getElementById('hs-reveal-duration').value || 20;
+  const revealDuration = document.getElementById('hs-reveal-duration').value || 15;
   document.getElementById('hs-timing-hint').textContent =
     `1問${timeLimit}秒。全員が回答し終わるか時間切れになったら自動で正解を発表します。正解発表は最大${revealDuration}秒で、全員が「次へ」を押すと次の問題に進みます（押した人数ぶん短縮）。あなたも参加者として一緒に回答できます。`;
 }
@@ -494,7 +494,7 @@ async function goHostSetupScreen() {
   document.getElementById('hs-bonus-count').value = '1';
   setBonusMode('auto');
   document.getElementById('hs-time-limit').value = '20';
-  document.getElementById('hs-reveal-duration').value = '5';
+  document.getElementById('hs-reveal-duration').value = '15';
   updateTimingHint();
 
   if (launchDeckInfo && launchDeckInfo.filename) {
