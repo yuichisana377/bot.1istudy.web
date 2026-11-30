@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="5b2746027a";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="d85d77025f";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -182,7 +182,10 @@ const quizClockSamples = [];
 function applyServerNow(data) {
   if (!data || typeof data.server_now !== 'number') return;
   if (typeof data._t0 === 'number' && typeof data._t1 === 'number' && data._t1 >= data._t0) {
-    quizClockSamples.push({ rtt: data._t1 - data._t0, offset: data.server_now - (data._t0 + data._t1) / 2 });
+    const offsetNow = data.server_now - (data._t0 + data._t1) / 2;
+    // 端末の時計が急に飛んだ（補正・スリープ復帰等）ときは古いサンプルを捨てる
+    if (quizClockSamples.length && Math.abs(offsetNow - quizClockOffsetMs) > 1000) quizClockSamples.length = 0;
+    quizClockSamples.push({ rtt: data._t1 - data._t0, offset: offsetNow });
     if (quizClockSamples.length > 12) quizClockSamples.shift();
     let best = quizClockSamples[0];
     for (const s of quizClockSamples) if (s.rtt < best.rtt) best = s;
@@ -1159,8 +1162,12 @@ function renderPlayScreen(room, opts) {
   const qChanged = room.current_q !== renderedQIndex;
   const stateChanged = room.state !== renderedState;
   if (room.state === 'question' && questionShownKey !== roomCode + ':' + room.current_q) {
+    // 出題中に再読み込み・再入室して最初に描画した場合は、本当の表示時刻が分からないので
+    // 申告しない（0のまま。サーバーは従来の押した時刻基準で計算する）。
+    const firstOfRoom = !(questionShownKey && questionShownKey.startsWith(roomCode + ':'));
+    const sinceStartSec = (Date.now() + quizClockOffsetMs) / 1000 - Number(room.question_started_at || 0);
     questionShownKey = roomCode + ':' + room.current_q;
-    questionShownAtLocal = Date.now();
+    questionShownAtLocal = (firstOfRoom && sinceStartSec > 1.5) ? 0 : Date.now();
   }
   if (qChanged) {
     hasAnsweredThisQ = false;
@@ -1629,11 +1636,12 @@ async function submitAnswer(choiceIndex, choicesId = 'pp-choices', waitingNoteId
 //   拒否した（回答済み等）ときは再送しない（以前 submitAnswer 内にあった処理をそのまま切り出した）。
 async function postQuizAnswer(answerFields, pressedAtMs, sentQ) {
   let res = null;
+  // 再送で値がぶれないよう、押した時点で一度だけ計算する
+  const shownEl = (pressedAtMs - quizClockOffsetMs) - questionShownAtLocal;
   for (let attempt = 0; attempt < 3; attempt++) {
     // ★ 追加：「画面に問題が出てから押すまで」の経過ms。サーバーが配信遅延の補償に使う（上限・検証はサーバー側）
     const fields = { code: roomCode, ...answerFields, pressed_at_ms: pressedAtMs, q_index: sentQ };
-    if (questionShownKey === roomCode + ':' + sentQ) {
-      const shownEl = (pressedAtMs - quizClockOffsetMs) - questionShownAtLocal;
+    if (questionShownKey === roomCode + ':' + sentQ && questionShownAtLocal > 0) {
       if (shownEl >= 0 && shownEl < 300000) fields.shown_elapsed_ms = Math.round(shownEl);
     }
     res = await apiPost('quiz_answer', withAuth(fields));
