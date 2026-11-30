@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="5c6cf474a5";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="a3069ff7cb";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1275,15 +1275,14 @@ function renderPlayScreen(room, opts) {
   if (revealed && yourAnswer !== undefined) {
     feedbackEl.style.display = '';
     if (room.your_correct) {
-      const bonus = room.first_correct_nickname === STUDENT.nickname;
       feedbackEl.className = 'qz-answer-feedback ok';
       // ★ 修正：以前は「+10点」「+12点」を固定文言で表示していたため、ホストの
       //   詳細設定「ボーナス問題」（得点2倍）が効いた問題では、実際の加点
       //   （20点・24点）と表示が食い違っていた（「ちゃんと2倍になってるんだけど、
       //   表示が+12になってしまっている」との指摘）。サーバー側が実際に加点した
       //   点数（room.your_points）をそのまま表示する。
-      const pointsText = room.your_points != null ? room.your_points : (bonus ? 12 : 10); // 念のためのフォールバック
-      feedbackEl.innerHTML = bonus ? (Icons.html('celebrate', {size:15}) + ` 正解！一番乗り！ +${pointsText}点`) : (Icons.html('checkCircle', {size:15}) + ` 正解！ +${pointsText}点`);
+      const pointsText = room.your_points != null ? room.your_points : ''; // your_pointsが来なかった場合は点数を出さない
+      feedbackEl.innerHTML = Icons.html('checkCircle', {size:15}) + (pointsText !== '' ? ` 正解！ +${pointsText}点` : ' 正解！');
       // ★ 演出（QuizFx.js）：紙吹雪・効果音・「+N」・連続正解。発表1回につき最初の描画でだけ出る
       const fx = window.QzFx ? QzFx.onReveal({ key: roomCode + ':' + room.current_q, correct: true, points: pointsText, anchor: feedbackEl }) : null;
       if (fx && fx.streak >= 3) feedbackEl.innerHTML += ` <b class="qzfx-combo${fx.first ? ' is-new' : ''}">${fx.streak}連続正解！</b>`;
