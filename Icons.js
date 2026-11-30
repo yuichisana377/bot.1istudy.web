@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Icons.js"]="f2df133750";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Icons.js"]="80edfc1973";/*@end*/// ============================================================
 //  Icons.js — 絵文字の代わりに使う自作アイコン（OS/フォントに依存しない
 //  純粋なSVG）
 //  ─────────────────────────────
@@ -188,7 +188,8 @@ const Icons = (function () {
     if (!def) { console.warn('[Icons] unknown CardMaker icon:', name); return ''; }
     const o = opts || {};
     const size = o.size || 20;
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${def.color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" color="${def.color}">${def.svg}</svg>`;
+    const col = (typeof o.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.color)) ? o.color : def.color; // ★ 追加：フォルダの色などで色だけ差し替えられる
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" color="${col}">${def.svg}</svg>`;
   }
 
   // CardMakerの色付きアイコンを、角丸の色付きチップに乗せた形で返す

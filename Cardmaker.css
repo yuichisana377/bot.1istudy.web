@@ -549,6 +549,18 @@ html, body {
   border: 1px solid #FBF6DA;
 }
 .folder-card:active { background: #FFF9E0; }
+/* ★ 色を付けたフォルダ：--fc（#rrggbb）をごく薄く背景・枠に反映 */
+.folder-card.has-color {
+  background: color-mix(in srgb, var(--fc) 7%, #fff);
+  border-color: color-mix(in srgb, var(--fc) 28%, #fff);
+}
+.folder-card.has-color:active { background: color-mix(in srgb, var(--fc) 14%, #fff); }
+.folder-color-picker { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.folder-color-swatch {
+  width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.12); cursor: pointer; padding: 0;
+}
+.folder-color-swatch.selected { box-shadow: 0 0 0 2.5px var(--text, #1e293b); }
 
 .folder-breadcrumb {
   display: flex; align-items: center; flex-wrap: wrap; gap: 2px;

@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="f2df133750";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="80edfc1973";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -259,9 +259,29 @@ function genId() { return Date.now().toString(36) + Math.random().toString(36).s
 // ローカルのキャッシュは「サーバーから取得できるまでの間、即座に表示するため」だけに使う。
 const FOLDER_CACHE_KEY = `cardmaker_folders_cache_v1_${GUILD_ID}`;
 migrateGuildScopedLocalKey('cardmaker_folders_cache_v1', FOLDER_CACHE_KEY);
-function loadFoldersCache() { try { return JSON.parse(localStorage.getItem(FOLDER_CACHE_KEY)) || []; } catch { return []; } }
+function loadFoldersCache() { try { return (JSON.parse(localStorage.getItem(FOLDER_CACHE_KEY)) || []).map(f => ({ ...f, color: (typeof f.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.color)) ? f.color.toLowerCase() : null })); } catch { return []; } }
 function saveFoldersCache(f) { try { localStorage.setItem(FOLDER_CACHE_KEY, JSON.stringify(f)); } catch (e) {} }
 const MAX_FOLDER_DEPTH = 10;
+// ★ フォルダの色（選択肢）。null = 標準（従来の黄色）。サーバー側も #rrggbb 形式のみ受け付ける。
+const FOLDER_COLORS = ['#f5a623', '#ef4444', '#ec4899', '#8b5cf6', '#3b82f6', '#14b8a6', '#22c55e', '#64748b'];
+function safeFolderColor(c) { return (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c.toLowerCase() : null; }
+function folderIconHtml(f, size) { return Icons.cmHtml('folder', { size, color: f.color || undefined }); }
+function folderCardClass(f) { return f.color ? ' has-color' : ''; }
+function folderCardStyle(f) { return f.color ? ` style="--fc:${f.color}"` : ''; } // 色は safeFolderColor 済み(#rrggbb)なので埋め込んで安全
+let folderColorPicked = null;
+function renderFolderColorPicker() {
+  const box = document.getElementById('folder-color-picker');
+  box.innerHTML = '';
+  FOLDER_COLORS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'folder-color-swatch' + ((folderColorPicked || FOLDER_COLORS[0]) === c ? ' selected' : '');
+    b.style.background = c;
+    b.setAttribute('aria-label', '色 ' + (i + 1));
+    b.onclick = () => { folderColorPicked = (i === 0 ? null : c); renderFolderColorPicker(); };
+    box.appendChild(b);
+  });
+}
 
 // ★ 「クイズ過去問」フォルダ（クイズ由来の4択アーカイブ用・システムフォルダ）。
 //   固定IDはbot.py側と同じ値。名前変更・削除・移動はできず、中身は
@@ -467,7 +487,7 @@ async function fetchAndMergeFolders() {
   clearTimeout(timer);
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'list_folders failed');
-  folders = (data.folders || []).map(f => ({ id: f.id, name: f.name, parentId: f.parent_id ?? null, description: f.description || null }));
+  folders = (data.folders || []).map(f => ({ id: f.id, name: f.name, parentId: f.parent_id ?? null, description: f.description || null, color: safeFolderColor(f.color) }));
   saveFoldersCache(folders);
   foldersSynced = true;
   return true;
@@ -1378,10 +1398,10 @@ function renderDeckListUI() {
     const cbClass = disabled ? 'pick-checkbox disabled' : checked
       ? (pickedFolderIds.has(f.id) ? 'pick-checkbox checked' : 'pick-checkbox implied') : 'pick-checkbox';
     return { key: `folder:${f.id}`, html: `
-  <div class="deck-card folder-card${disabled && !checked ? ' pick-disabled' : ''}" data-key="folder:${f.id}" onclick="openFolder('${f.id}')">
+  <div class="deck-card folder-card${folderCardClass(f)}${disabled && !checked ? ' pick-disabled' : ''}"${folderCardStyle(f)} data-key="folder:${f.id}" onclick="openFolder('${f.id}')">
     <div class="${cbClass}" onclick="togglePickFolder('${f.id}', event)">${checked ? Icons.html('check', {size:12}) : ''}</div>
     <div class="deck-card-info">
-      <div class="deck-card-title">${Icons.cmHtml('folder', {size:15})} ${esc(f.name)}</div>
+      <div class="deck-card-title">${folderIconHtml(f, 15)} ${esc(f.name)}</div>
       <div class="deck-card-meta">${eligibleCount > 0 ? `${eligibleCount} デッキが対象` : '対象にできるデッキがありません'}${folderUnsureBadge}</div>
     </div>
   </div>` };
@@ -1391,9 +1411,9 @@ function renderDeckListUI() {
   const folderDescLine = f.description
     ? `<div class="deck-card-desc">${esc(f.description)}</div>` : '';
   return { key: `folder:${f.id}`, html: `
-  <div class="deck-card folder-card" data-key="folder:${f.id}" onclick="openFolder('${f.id}')">
+  <div class="deck-card folder-card${folderCardClass(f)}"${folderCardStyle(f)} data-key="folder:${f.id}" onclick="openFolder('${f.id}')">
     <div class="deck-card-info">
-      <div class="deck-card-title">${Icons.cmHtml('folder', {size:15})} ${esc(f.name)}</div>
+      <div class="deck-card-title">${folderIconHtml(f, 15)} ${esc(f.name)}</div>
       <div class="deck-card-meta">${cnt} デッキ・${totalCards} 問${folderUnsureBadge}</div>
       ${folderDescLine}
     </div>
@@ -1861,6 +1881,8 @@ function openFolderNameModal(mode, folderId) {
   const targetFolder = mode === 'rename' ? folders.find(f => f.id === folderId) : null;
   input.value = targetFolder?.name || '';
   descInput.value = targetFolder?.description || ''; // ★ 追加：説明欄も一緒に編集する
+  folderColorPicked = targetFolder?.color || null;
+  renderFolderColorPicker();
   openModal('modal-folder-name');
   setTimeout(() => input.focus(), 150);
 }
@@ -1880,6 +1902,7 @@ async function saveFolderName() {
     session_token: getLoginSession()?.session_token, // ★ 追加：変更にはログイン必須
     name,
     description, // ★ 追加：フォルダの説明欄（任意）
+    color: folderColorPicked, // ★ 追加：フォルダの色（null=標準）
     parent_id: folderNameMode === 'rename' ? (targetFolder ? targetFolder.parentId : null) : currentFolderId,
     nickname: getLoginSession()?.nickname, // ★ 追加：運用ログの実行者表示用
   };
