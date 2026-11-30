@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="a3069ff7cb";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="5b2746027a";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -65,6 +65,7 @@ async function apiGet(path, params = {}, timeoutMs = 8000) {
   //   残るリスクがあるため）。withAuth()経由で来た場合はここで抜き出し、
   //   Authorizationヘッダとして送る。
   const { session_token, ...rest } = params;
+  const t0 = Date.now();
   const qs = new URLSearchParams(rest).toString();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -73,7 +74,10 @@ async function apiGet(path, params = {}, timeoutMs = 8000) {
       signal: controller.signal, cache: 'no-store',
       headers: session_token ? { 'Authorization': 'Bearer ' + session_token } : {},
     });
-    return await res.json();
+    const json = await res.json();
+    // ★ 追加：往復時間の計測用（applyServerNow が時計のズレを推定するのに使う）
+    if (json && typeof json === 'object') { json._t0 = t0; json._t1 = Date.now(); }
+    return json;
   } catch (e) {
     return { ok: false, error: 'network' };
   } finally {
@@ -81,6 +85,7 @@ async function apiGet(path, params = {}, timeoutMs = 8000) {
   }
 }
 async function apiPost(path, body = {}, timeoutMs = 8000) {
+  const t0 = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -90,7 +95,9 @@ async function apiPost(path, body = {}, timeoutMs = 8000) {
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    return await res.json();
+    const json = await res.json();
+    if (json && typeof json === 'object') { json._t0 = t0; json._t1 = Date.now(); }
+    return json;
   } catch (e) {
     return { ok: false, error: 'network' };
   } finally {
@@ -168,11 +175,24 @@ let quitting = false;      // 退出処理中の二重実行防止
 //   含まれる server_now（サーバー側のその時点でのDate.now()相当）から
 //   毎回このズレを計算し直し、タイマー計算時に補正する。
 let quizClockOffsetMs = 0;
+// ★ 変更：NTP方式。受信した瞬間ではなく「送信〜受信の中間」にサーバーが時刻を打ったと見なして
+//   ズレを推定し（下りの遅延ぶん時計が早く出る偏りを除く）、直近の数回のうち往復が最短だった
+//   サンプル（遅延の揺れが最も少ない）を採用する。往復時間が測れない場合は従来の計算。
+const quizClockSamples = [];
 function applyServerNow(data) {
-  if (data && typeof data.server_now === 'number') {
+  if (!data || typeof data.server_now !== 'number') return;
+  if (typeof data._t0 === 'number' && typeof data._t1 === 'number' && data._t1 >= data._t0) {
+    quizClockSamples.push({ rtt: data._t1 - data._t0, offset: data.server_now - (data._t0 + data._t1) / 2 });
+    if (quizClockSamples.length > 12) quizClockSamples.shift();
+    let best = quizClockSamples[0];
+    for (const s of quizClockSamples) if (s.rtt < best.rtt) best = s;
+    quizClockOffsetMs = best.offset;
+  } else {
     quizClockOffsetMs = data.server_now - Date.now();
   }
 }
+// ★ 追加：今の問題が「画面に表示された」端末時刻（得点の経過時間を端末基準で測るため）
+let questionShownKey = null, questionShownAtLocal = 0;
 let launchDeckInfo = null; // ?mode=host&deck=... で渡されたデッキ情報（デッキメニューからの単発起動）
 // ★ 「デッキから自動作成」で選ばれているデッキ一覧。[{filename, name}, ...]。
 //   Cardmaker.html（いつもの単語のホーム画面）を ?pick=quiz で開いて選んでもらい、
@@ -1138,6 +1158,10 @@ function renderPlayScreen(room, opts) {
   const revealExtraEl = revealExtraId ? document.getElementById(revealExtraId) : null;
   const qChanged = room.current_q !== renderedQIndex;
   const stateChanged = room.state !== renderedState;
+  if (room.state === 'question' && questionShownKey !== roomCode + ':' + room.current_q) {
+    questionShownKey = roomCode + ':' + room.current_q;
+    questionShownAtLocal = Date.now();
+  }
   if (qChanged) {
     hasAnsweredThisQ = false;
     // 小さい端末で本文を下へスクロールしたまま次の問題に進んでも、問題文が見える位置から始める
@@ -1606,7 +1630,13 @@ async function submitAnswer(choiceIndex, choicesId = 'pp-choices', waitingNoteId
 async function postQuizAnswer(answerFields, pressedAtMs, sentQ) {
   let res = null;
   for (let attempt = 0; attempt < 3; attempt++) {
-    res = await apiPost('quiz_answer', withAuth({ code: roomCode, ...answerFields, pressed_at_ms: pressedAtMs, q_index: sentQ }));
+    // ★ 追加：「画面に問題が出てから押すまで」の経過ms。サーバーが配信遅延の補償に使う（上限・検証はサーバー側）
+    const fields = { code: roomCode, ...answerFields, pressed_at_ms: pressedAtMs, q_index: sentQ };
+    if (questionShownKey === roomCode + ':' + sentQ) {
+      const shownEl = (pressedAtMs - quizClockOffsetMs) - questionShownAtLocal;
+      if (shownEl >= 0 && shownEl < 300000) fields.shown_elapsed_ms = Math.round(shownEl);
+    }
+    res = await apiPost('quiz_answer', withAuth(fields));
     if (res && res.ok) break;
     if (res && res.error && res.error !== 'network') break;
     await new Promise(r => setTimeout(r, 400));
