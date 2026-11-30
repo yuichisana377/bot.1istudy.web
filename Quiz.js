@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="0cf0b1ad53";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="f2df133750";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -299,7 +299,10 @@ async function submitGuestJoin() {
   if (!nickname) { errEl.textContent = 'ニックネームを入力してください'; return; }
   errEl.textContent = '';
   setBtnBusy(btn, true, '参加中…');
-  const data = await apiPost('quiz_guest_join', { guild_id: GUILD_ID, code: guestJoinCode, nickname });
+  // ★ ログイン済みのブラウザなら、そのアカウントが既に同じルームにいるかをサーバーが判定できるようログイントークンも送る
+  let loginToken = null;
+  try { const s = JSON.parse(localStorage.getItem('sl_session')); if (s && s.session_token) loginToken = s.session_token; } catch (e) {}
+  const data = await apiPost('quiz_guest_join', { guild_id: GUILD_ID, code: guestJoinCode, nickname, login_token: loginToken });
   setBtnBusy(btn, false);
   if (!data.ok) {
     if (data.error === 'room_not_found' || data.error === 'quiz_already_started') {
@@ -388,12 +391,14 @@ async function joinRoomByCode(code) {
     // ★ 同じアカウントが別の端末で参加中：この端末に移るか、ゲストとして入るかを選ばせる
     const move = await showConfirm({
       title: '別の端末で参加中です', desc: 'このアカウントは別の端末でこのクイズに参加しています。この端末に移動しますか？（移動すると、もう一方の端末では操作できなくなります）',
-      okLabel: 'はい（この端末に移動）', cancelLabel: 'ゲストとして参加',
+      okLabel: 'はい（この端末に移動）', cancelLabel: 'やめる',
     });
     if (move) {
       data = await apiPost('quiz_join', withAuth({ code, takeover: true }));
     } else {
-      startGuestFlow(code);
+      // ★ 2026/11/30：同じアカウントが「ゲストとして」重複参加して席を増やせないよう、ゲスト参加の選択肢は廃止
+      showScreenQ('join');
+      loadRoomList();
       return;
     }
   }
@@ -432,6 +437,7 @@ function quizErrorText(code) {
     moved_to_other_device: 'このアカウントは別の端末に移動しました。この端末では操作できません',
     invalid_nickname: 'ニックネームは1〜12文字で入力してください',
     nickname_taken: 'そのニックネームはこのクイズで既に使われています。別のものにしてください',
+    account_already_in_room: 'このアカウントはすでにこのクイズに参加しています。別のブラウザから重複して参加することはできません',
     room_full: 'このクイズのゲスト参加の人数がいっぱいです',
     too_many_attempts: '試行回数が多すぎます。しばらくしてからもう一度お試しください',
     network: '通信に失敗しました。もう一度お試しください',
