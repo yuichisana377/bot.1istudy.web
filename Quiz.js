@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="80edfc1973";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="5c6cf474a5";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1283,7 +1283,7 @@ function renderPlayScreen(room, opts) {
       //   表示が+12になってしまっている」との指摘）。サーバー側が実際に加点した
       //   点数（room.your_points）をそのまま表示する。
       const pointsText = room.your_points != null ? room.your_points : (bonus ? 12 : 10); // 念のためのフォールバック
-      feedbackEl.innerHTML = bonus ? (Icons.html('celebrate', {size:15}) + ` 正解！一番乗りボーナスで +${pointsText}点！`) : (Icons.html('checkCircle', {size:15}) + ` 正解！ +${pointsText}点`);
+      feedbackEl.innerHTML = bonus ? (Icons.html('celebrate', {size:15}) + ` 正解！一番乗り！ +${pointsText}点`) : (Icons.html('checkCircle', {size:15}) + ` 正解！ +${pointsText}点`);
       // ★ 演出（QuizFx.js）：紙吹雪・効果音・「+N」・連続正解。発表1回につき最初の描画でだけ出る
       const fx = window.QzFx ? QzFx.onReveal({ key: roomCode + ':' + room.current_q, correct: true, points: pointsText, anchor: feedbackEl }) : null;
       if (fx && fx.streak >= 3) feedbackEl.innerHTML += ` <b class="qzfx-combo${fx.first ? ' is-new' : ''}">${fx.streak}連続正解！</b>`;
@@ -1315,7 +1315,7 @@ function renderPlayScreen(room, opts) {
   if (room.state === 'reveal') {
     revealPanel.style.display = '';
     document.getElementById(firstBadgeId).innerHTML = room.first_correct_nickname
-      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-3px;flex-shrink:0" aria-hidden="true"><path d="M13 3 4 14h6l-1 7 9-11h-6Z"/></svg> 一番早く正解：${escapeHtml(room.first_correct_nickname)} さん（+2点ボーナス）`
+      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-3px;flex-shrink:0" aria-hidden="true"><path d="M13 3 4 14h6l-1 7 9-11h-6Z"/></svg> 一番早く正解：${escapeHtml(room.first_correct_nickname)} さん`
       : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-3px;flex-shrink:0" aria-hidden="true"><path d="M13 3 4 14h6l-1 7 9-11h-6Z"/></svg> 正解者はいませんでした';
     document.getElementById(leaderboardId).innerHTML = miniLeaderboardHtml(room.players);
   } else {
