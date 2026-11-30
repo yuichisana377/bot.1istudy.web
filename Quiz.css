@@ -761,3 +761,11 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-info-k{ color:#64748b; flex-shrink:0; }
 .qz-info-v{ font-weight:600; text-align:right; word-break:break-all; }
 .qz-info-box:empty{ display:none; }
+
+/* 正解発表中の「この選択肢を報告」（小さく控えめに） */
+.qz-report-btn{
+  display:block;margin:6px auto 0;padding:3px 10px;min-height:0;
+  font-size:.68rem;color:#94a3b8;background:transparent;border:1px solid #e2e8f0;
+  border-radius:999px;cursor:pointer;opacity:.85;
+}
+.qz-report-btn:disabled{opacity:.5;cursor:default}

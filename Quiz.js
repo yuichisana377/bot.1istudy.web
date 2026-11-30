@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="dcc18d63e3";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="38f8d944bf";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1305,7 +1305,7 @@ function renderPlayScreen(room, opts) {
   //   ミニ順位表を表示していた。参加者にはホストと同じ情報を見せていなかった
   //   ため、ホスト・参加者共通のこの関数から両方の画面を描画するようにする。
   const revealPanel = document.getElementById(revealPanelId);
-  if (revealExtraEl) renderRevealExtra(revealExtraEl, room);
+  if (revealExtraEl) { renderRevealExtra(revealExtraEl, room); renderChoiceReportBtn(revealExtraEl, room); }
   if (room.state === 'reveal') {
     revealPanel.style.display = '';
     document.getElementById(firstBadgeId).innerHTML = room.first_correct_nickname
@@ -2041,6 +2041,44 @@ function renderQuizImages(container, qIndex, kind, count) {
   }
 }
 // 正解発表中だけ：解答の画像・解説（文字）・解説の画像
+// ★ 追加：正解発表中だけ、いま出ていた4択を管理者へ報告する小さなボタンを出す（4択の問題のみ）。
+//   送る内容（選択肢・誤答プール全体）はサーバーが持つ問題データから組み立てる。
+const _reportedChoiceQs = new Set();
+function renderChoiceReportBtn(anchorEl, room) {
+  const id = anchorEl.id + '-report';
+  let btn = document.getElementById(id);
+  const q = room.question || {};
+  const show = room.state === 'reveal' && q.kind !== 'order' && Array.isArray(q.choices) && q.choices.length > 0;
+  if (!show) { if (btn) btn.style.display = 'none'; return; }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = id; btn.type = 'button'; btn.className = 'qz-report-btn';
+    anchorEl.insertAdjacentElement('afterend', btn);
+    btn.addEventListener('click', async () => {
+      const qi = Number(btn.dataset.q);
+      const key = roomCode + ':' + qi;
+      if (_reportedChoiceQs.has(key) || btn.disabled) return;
+      const ok = await showAppConfirm({ title: 'この選択肢を報告しますか？', desc: '問題・答え・表示された選択肢・誤答プール全体が管理者に送られます。', okLabel: '報告する' });
+      if (!ok) return;
+      btn.disabled = true;
+      const data = await apiPost('quiz_report_choices', withAuth({ code: roomCode, q_index: qi }));
+      if (data && data.ok) {
+        _reportedChoiceQs.add(key);
+        showAppAlert({ title: '報告しました', desc: 'ありがとうございます。管理者が確認します。' });
+      } else {
+        btn.disabled = false;
+        showAppAlert({ title: '報告できませんでした', desc: '時間を置いてもう一度お試しください。' });
+      }
+      btn.textContent = _reportedChoiceQs.has(roomCode + ':' + Number(btn.dataset.q)) ? '報告済み' : 'この選択肢を報告';
+    });
+  }
+  btn.dataset.q = String(room.current_q);
+  const done = _reportedChoiceQs.has(roomCode + ':' + room.current_q);
+  btn.style.display = '';
+  btn.disabled = done;
+  btn.textContent = done ? '報告済み' : 'この選択肢を報告';
+}
+
 function renderRevealExtra(el, room) {
   const revealed = room.state === 'reveal';
   const q = room.question || {};

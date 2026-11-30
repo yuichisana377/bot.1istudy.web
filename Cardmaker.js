@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="dcc18d63e3";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="38f8d944bf";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -5960,7 +5960,7 @@ function currentStudyChoiceEntry(card) {
   }
   if (!studyFourChoice) return null;
   const e = studyChoicesMap.get(cardKey(card));
-  return e ? { choices: e.choices, correctIndices: [e.correctIndex], ai: true } : null; // ai:true＝AI生成の4択（報告ボタンの表示対象）
+  return e ? { choices: e.choices, correctIndices: [e.correctIndex], shortlist: e.shortlist || [], ai: true } : null; // ai:true＝AI生成の4択（報告ボタンの表示対象）
 }
 
 function renderStudyChoices(entry) {
@@ -5978,7 +5978,7 @@ function renderStudyChoices(entry) {
   // ★ AI生成の4択（通常プレイ）だけ「選択肢を報告」ボタンを出す。
   //   画面に実際に描いた内容を控え、報告ではそれをそのまま送る（描画後にAI差し替えが届いても、見ていない選択肢を送らないため）。
   const card = studyCards[studyIdx];
-  _renderedChoiceReport = (entry.ai && card) ? { key: cardKey(card), card, entry: { choices: [...entry.choices], correctIndices: [...entry.correctIndices] } } : null;
+  _renderedChoiceReport = (entry.ai && card) ? { key: cardKey(card), card, entry: { choices: [...entry.choices], correctIndices: [...entry.correctIndices], shortlist: [...(entry.shortlist || [])] } } : null;
   document.getElementById('study-choice-report-wrap').style.display = entry.ai ? '' : 'none';
   refreshChoiceReportBtn();
 }
@@ -6000,7 +6000,7 @@ async function reportStudyChoices() {
   if (!cur) return;
   const { key, card, entry } = cur;
   if (_reportedChoiceKeys.has(key) || _reportingChoiceKeys.has(key)) return;
-  const ok = await showCmConfirm({ title: 'この選択肢を報告しますか？', desc: 'デッキ名・問題番号・問題・答え・選択肢が管理者に送られます。', okLabel: '報告する' });
+  const ok = await showCmConfirm({ title: 'この選択肢を報告しますか？', desc: 'デッキ名・問題番号・問題・答え・表示された選択肢・誤答プール全体が管理者に送られます。', okLabel: '報告する' });
   if (!ok) return;
   const session = getLoginSession();
   if (!session) return;
@@ -6020,6 +6020,9 @@ async function reportStudyChoices() {
         question: (card.question || '').trim(),
         answer: entry.choices[entry.correctIndices[0]],
         choices: entry.choices,
+        // ★ 管理者へ「表示した4択＋誤答プール全体」を送るため、サーバー保存のプールを引けるid・クライアントの候補も付ける
+        deck_filename: deck ? (deck.filename || '') : '', card_id: card.id || '',
+        pool: entry.shortlist || [],
       }),
     });
     const data = await res.json();
