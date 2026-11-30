@@ -744,6 +744,7 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-extend-btn:active:not(:disabled){ transform:scale(.97); }
 /* 「次へ」は常に画面下側に固定（スクロールしても見える位置に貼り付く） */
 .qz-next-btn{ position:sticky; bottom:calc(10px + env(safe-area-inset-bottom, 0px)); z-index:60; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+.qz-body > .qz-next-btn{ margin-top:auto; flex-shrink:0; }
 .qz-qr-open-btn{ font-size:12px; font-weight:800; color:var(--accent); width:auto; padding:0 10px; border-radius:999px; }
 .qz-play-qr{ position:fixed; inset:0; z-index:290; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:16px; touch-action:auto; }
 .qz-play-qr-card{ background:var(--surface,#fff); border-radius:var(--r-lg); padding:18px; width:100%; max-width:320px; display:flex; flex-direction:column; align-items:center; gap:12px; }
