@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="38f8d944bf";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="0cf0b1ad53";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -2044,6 +2044,7 @@ function renderQuizImages(container, qIndex, kind, count) {
 // ★ 追加：正解発表中だけ、いま出ていた4択を管理者へ報告する小さなボタンを出す（4択の問題のみ）。
 //   送る内容（選択肢・誤答プール全体）はサーバーが持つ問題データから組み立てる。
 const _reportedChoiceQs = new Set();
+const _reportingChoiceQs = new Set(); // 送信中（ポーリングの再描画でボタンが戻っても二重送信しない）
 function renderChoiceReportBtn(anchorEl, room) {
   const id = anchorEl.id + '-report';
   let btn = document.getElementById(id);
@@ -2057,17 +2058,19 @@ function renderChoiceReportBtn(anchorEl, room) {
     btn.addEventListener('click', async () => {
       const qi = Number(btn.dataset.q);
       const key = roomCode + ':' + qi;
-      if (_reportedChoiceQs.has(key) || btn.disabled) return;
+      if (_reportedChoiceQs.has(key) || _reportingChoiceQs.has(key)) return;
       const ok = await showAppConfirm({ title: 'この選択肢を報告しますか？', desc: '問題・答え・表示された選択肢・誤答プール全体が管理者に送られます。', okLabel: '報告する' });
       if (!ok) return;
+      _reportingChoiceQs.add(key);
       btn.disabled = true;
       const data = await apiPost('quiz_report_choices', withAuth({ code: roomCode, q_index: qi }));
+      _reportingChoiceQs.delete(key);
       if (data && data.ok) {
         _reportedChoiceQs.add(key);
         showAppAlert({ title: '報告しました', desc: 'ありがとうございます。管理者が確認します。' });
       } else {
         btn.disabled = false;
-        showAppAlert({ title: '報告できませんでした', desc: '時間を置いてもう一度お試しください。' });
+        showAppAlert({ title: '報告できませんでした', desc: data && data.error === 'not_reportable' ? '正解発表が終わったため、この問題はもう報告できません。' : '時間を置いてもう一度お試しください。' });
       }
       btn.textContent = _reportedChoiceQs.has(roomCode + ':' + Number(btn.dataset.q)) ? '報告済み' : 'この選択肢を報告';
     });
@@ -2075,7 +2078,7 @@ function renderChoiceReportBtn(anchorEl, room) {
   btn.dataset.q = String(room.current_q);
   const done = _reportedChoiceQs.has(roomCode + ':' + room.current_q);
   btn.style.display = '';
-  btn.disabled = done;
+  btn.disabled = done || _reportingChoiceQs.has(roomCode + ':' + room.current_q);
   btn.textContent = done ? '報告済み' : 'この選択肢を報告';
 }
 
