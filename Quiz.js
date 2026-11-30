@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="cedf3fe92f";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="59552eecd9";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -119,7 +119,7 @@ const QZ_FIXED_HEIGHT_SCREENS = new Set(['host-play', 'player-play', 'ranking'])
 function showScreenQ(id) {
   // ★ 他の画面から外す前に「すでにこの画面か」を判定する（外した後だと常にfalseになる）
   const wasActive = !!document.getElementById('screen-' + id)?.classList.contains('active');
-  if (!wasActive) closeQuizImgZoom();
+  if (!wasActive) { closeQuizImgZoom(); document.getElementById('qz-play-qr')?.remove(); } // 画面が切り替わったらQR表示も閉じる
   document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   // 同じ画面の再描画（0.4秒ごとのポーリング）ではスクロール位置を触らない
@@ -1351,7 +1351,9 @@ function renderVoteButtons(room, { answeredCountId, revealPanelId }) {
     nx.id = nxId; nx.type = 'button'; nx.className = 'qz-next-btn';
     nx.innerHTML = '<span class="qz-next-fill"></span><span class="qz-next-label"></span>';
     nx.addEventListener('click', () => voteQuiz('quiz_next', nx));
-    panel.appendChild(nx);
+    // 正解発表パネルの外（.qz-bodyの最後の子）に置く。パネル内だとstickyの範囲がパネルだけになり、
+    //   内容が長いとき下までスクロールするまで「次へ」が見えなくなるため。
+    (panel.parentElement || panel).appendChild(nx);
   }
   if (nx) {
     if (room.state === 'reveal' && !room.spectating) {
