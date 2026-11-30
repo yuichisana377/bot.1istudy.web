@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="cdbb0527d2";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="cedf3fe92f";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1026,6 +1026,31 @@ function toggleJoinQr(boxId, btn) {
   if (!box.innerHTML) return; // Qr.js未読込・コード未確定のときは何も起きない（文言だけ変わるのを防ぐ）
   box.hidden = !box.hidden;
   if (btn) { btn.textContent = box.hidden ? 'QRコード' : 'QRを隠す'; btn.setAttribute('aria-expanded', String(!box.hidden)); }
+}
+// ★ 追加：プレイ中のヘッダーの「QR」ボタン。途中参加を呼びかけるために、いつでも参加用QRを
+//   大きく重ねて表示できる（背景タップ／閉じるで閉じる。中身はQrCode.svgの固定SVGのみ）。
+function showPlayQr() {
+  const url = joinUrlFor(roomCode);
+  if (!url || document.getElementById('qz-play-qr')) return;
+  let svg = '';
+  try { svg = window.QrCode ? QrCode.svg(url, { size: 240 }) : ''; } catch (e) {}
+  const ov = document.createElement('div');
+  ov.id = 'qz-play-qr'; ov.className = 'qz-play-qr';
+  const card = document.createElement('div');
+  card.className = 'qz-play-qr-card';
+  const t = document.createElement('div');
+  t.className = 'qz-play-qr-title'; t.textContent = '参加用QRコード';
+  const box = document.createElement('div');
+  box.className = 'qz-play-qr-box'; box.innerHTML = svg;
+  const u = document.createElement('div');
+  u.className = 'qz-join-url'; u.textContent = url;
+  const c = document.createElement('button');
+  c.type = 'button'; c.className = 'qz-cta'; c.textContent = '閉じる';
+  c.addEventListener('click', () => ov.remove());
+  card.append(t, box, u, c);
+  ov.appendChild(card);
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
 }
 // ★ 追加：参加URLのQRコードを作る（別の端末のカメラで読み取ってもらう用）。
 //   ロビーはポーリングで何度も描き直されるので、URLが変わったときだけ作り直す。

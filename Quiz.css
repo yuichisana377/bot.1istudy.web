@@ -742,7 +742,16 @@ body.qz-order-drag-active{ cursor:grabbing; }
 .qz-extend-btn{ display:block; width:100%; margin:0 0 8px; padding:9px 12px; border-radius:var(--r-md); border:1.5px solid var(--accent); background:transparent; color:var(--accent); font-weight:700; font-size:13.5px; }
 .qz-extend-btn:disabled{ opacity:.55; }
 .qz-extend-btn:active:not(:disabled){ transform:scale(.97); }
-.qz-next-btn{ position:relative; overflow:hidden; display:block; width:100%; height:48px; margin-top:10px; border:none; border-radius:var(--r-md); background:var(--accent); color:#fff; font-weight:700; font-size:15px; }
+/* 「次へ」は常に画面下側に固定（スクロールしても見える位置に貼り付く） */
+.qz-next-btn{ position:sticky; bottom:calc(10px + env(safe-area-inset-bottom, 0px)); z-index:60; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+.qz-reveal-panel > .qz-next-btn{ margin-top:auto; }
+.qz-qr-open-btn{ font-size:12px; font-weight:800; color:var(--accent); width:auto; padding:0 10px; }
+.qz-play-qr{ position:fixed; inset:0; z-index:450; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:16px; touch-action:auto; }
+.qz-play-qr-card{ background:var(--surface,#fff); border-radius:var(--r-lg); padding:18px; width:100%; max-width:320px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.qz-play-qr-title{ font-weight:700; color:var(--text); }
+.qz-play-qr-box{ background:#fff; padding:8px; border-radius:10px; line-height:0; }
+.qz-play-qr-box svg{ width:220px; height:220px; max-width:100%; }
+.qz-next-btn{ overflow:hidden; display:block; width:100%; height:48px; margin-top:10px; border:none; border-radius:var(--r-md); background:var(--accent); color:#fff; font-weight:700; font-size:15px; }
 .qz-next-btn:disabled{ opacity:.85; }
 .qz-next-btn:active:not(:disabled){ transform:scale(.97); }
 .qz-next-fill{ position:absolute; top:0; bottom:0; right:0; width:0; background:rgba(255,255,255,.38); pointer-events:none; }
