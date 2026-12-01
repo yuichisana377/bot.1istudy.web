@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="ded7c2b681">
-<script src="/Version.js?v=ded7c2b681"></script>
+<meta name="app-version" content="0536ac7721">
+<script src="/Version.js?v=0536ac7721"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>CardMaker — 学生勉強会web</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/Style.css?v=ded7c2b681">
-<link rel="stylesheet" href="/Cardmaker.css?v=ded7c2b681">
+<link rel="stylesheet" href="/Style.css?v=0536ac7721">
+<link rel="stylesheet" href="/Cardmaker.css?v=0536ac7721">
 <!-- ★ 追加：数式（分数・ルートなど）をきれいに表示するためのKaTeX -->
 <!-- ★ 更新（2026/08/20）：0.16.11に出力エスケープ不備の既知脆弱性（Snyk:
      SNYK-JS-KATEX-8647963, Medium）があったため0.16.21以降へ更新。
@@ -175,17 +175,6 @@ window.addEventListener('error', function (e) {
         </div>
         <span class="quiz-banner-arrow">›</span>
       </a>
-      <details id="private-vault-settings" hidden>
-        <summary>非公開デッキのサーバー保存</summary>
-        <form id="private-vault-form" hidden>
-          <label for="private-vault-passphrase">以前のパスフレーズ</label>
-          <input id="private-vault-passphrase" type="password" autocomplete="off" required>
-          <button type="submit">解除して移行する</button>
-          <p>以前に暗号化したデッキを開き、現在のアカウント専用の非公開領域に移行します。移行後のデータは暗号化されません。</p>
-        </form>
-        <p id="private-vault-status" role="status">読み込み中…</p>
-        <button id="private-vault-retry" type="button" hidden>保存を再試行</button>
-      </details>
       <div class="folder-breadcrumb" id="folder-breadcrumb" style="display:none"></div>
       <!-- ★ 追加：今開いているフォルダに説明が設定されていれば表示する -->
       <div class="folder-desc" id="folder-desc" style="display:none"></div>
@@ -885,14 +874,31 @@ window.addEventListener('error', function (e) {
   <button type="button" class="img-lightbox-close" id="img-lightbox-close" aria-label="閉じる">✕</button>
 </div>
 
-<script src="/Icons.js?v=ded7c2b681"></script>
-<script src="/SwipeGuard.js?v=ded7c2b681"></script>
-<script src="/Dropdown.js?v=ded7c2b681"></script>
-<script src="/Common.js?v=ded7c2b681"></script>
-<script src="/Cardmaker.js?v=ded7c2b681"></script>
-<script src="/PendingDeleteCheck.js?v=ded7c2b681"></script>
-<script src="/WarningCheck.js?v=ded7c2b681"></script>
-<script src="/PendingShareCheck.js?v=ded7c2b681"></script>
-<script src="/QuizRoomNotify.js?v=ded7c2b681"></script>
+<dialog id="private-vault-dialog" class="modal-overlay private-vault-dialog" aria-labelledby="private-vault-dialog-title">
+  <div class="modal-sheet">
+    <div class="modal-handle" aria-hidden="true"></div>
+    <h2 class="modal-title" id="private-vault-dialog-title">以前の非公開デッキを移行</h2>
+    <form id="private-vault-form">
+      <label for="private-vault-passphrase">以前のパスフレーズ</label>
+      <input class="modal-input" id="private-vault-passphrase" type="password" autocomplete="off" required>
+      <p>以前に暗号化したデッキを開き、現在のアカウント専用の非公開領域に移行します。移行後のデータは暗号化されません。</p>
+      <div class="modal-btns">
+        <button class="btn btn-ghost private-vault-cancel" type="button">キャンセル</button>
+        <button class="btn btn-blue" type="submit">解除して移行する</button>
+      </div>
+    </form>
+    <p id="private-vault-status" role="status"></p>
+  </div>
+</dialog>
+
+<script src="/Icons.js?v=0536ac7721"></script>
+<script src="/SwipeGuard.js?v=0536ac7721"></script>
+<script src="/Dropdown.js?v=0536ac7721"></script>
+<script src="/Common.js?v=0536ac7721"></script>
+<script src="/Cardmaker.js?v=0536ac7721"></script>
+<script src="/PendingDeleteCheck.js?v=0536ac7721"></script>
+<script src="/WarningCheck.js?v=0536ac7721"></script>
+<script src="/PendingShareCheck.js?v=0536ac7721"></script>
+<script src="/QuizRoomNotify.js?v=0536ac7721"></script>
 </body>
 </html>

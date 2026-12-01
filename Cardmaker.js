@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="ded7c2b681";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="0536ac7721";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -148,6 +148,30 @@ function renderDrawerAccount() {
     menu.appendChild(switchBtn);
   }
 
+  const migratePrivate = document.createElement('button');
+  migratePrivate.type = 'button';
+  migratePrivate.id = 'private-vault-migrate';
+  migratePrivate.className = 'drawer-account-menu-item';
+  migratePrivate.style.display = 'none';
+  migratePrivate.textContent = '以前の非公開デッキを移行';
+  migratePrivate.addEventListener('click', async () => {
+    closeDrawer();
+    if (await unlockPrivateVaultFromEditor()) await reportPrivateRetry();
+  });
+  menu.appendChild(migratePrivate);
+
+  const retryPrivate = document.createElement('button');
+  retryPrivate.type = 'button';
+  retryPrivate.id = 'private-vault-retry';
+  retryPrivate.className = 'drawer-account-menu-item';
+  retryPrivate.style.display = 'none';
+  retryPrivate.textContent = '非公開デッキの保存を再試行';
+  retryPrivate.addEventListener('click', () => {
+    closeDrawer();
+    void reportPrivateRetry();
+  });
+  menu.appendChild(retryPrivate);
+
   const logoutBtn = document.createElement('button');
   logoutBtn.type = 'button';
   logoutBtn.className = 'drawer-account-menu-item is-danger';
@@ -252,62 +276,35 @@ const privateVaultContext = new TextEncoder().encode(JSON.stringify(['CardMaker'
 const privateVaultForm = document.getElementById('private-vault-form');
 const privateVaultStatus = document.getElementById('private-vault-status');
 const privateVaultRetry = document.getElementById('private-vault-retry');
-const privateVaultDialog = document.createElement('dialog');
-privateVaultDialog.className = 'modal-overlay private-vault-dialog';
+const privateVaultMigrate = document.getElementById('private-vault-migrate');
+const privateVaultDialog = document.getElementById('private-vault-dialog');
 
 function unlockPrivateVaultFromEditor() {
-  const settings = privateVaultForm.closest('details');
-  const marker = document.createComment('private vault settings');
-  settings.before(marker);
-  const submit = privateVaultForm.querySelector('[type="submit"]');
-  const actions = document.createElement('div');
-  actions.className = 'modal-btns';
-  const sheet = document.createElement('div');
-  sheet.className = 'modal-sheet';
-  const handle = document.createElement('div');
-  handle.className = 'modal-handle';
-  handle.setAttribute('aria-hidden', 'true');
-  const title = document.createElement('h2');
-  title.className = 'modal-title';
-  title.id = 'private-vault-dialog-title';
-  title.textContent = settings.querySelector('summary').textContent;
-  const cancel = document.createElement('button');
-  cancel.type = 'button';
-  cancel.className = 'btn btn-ghost private-vault-cancel';
-  cancel.textContent = 'キャンセル';
-  cancel.addEventListener('click', () => privateVaultDialog.close());
-  submit.classList.add('btn', 'btn-blue');
-  const inputs = privateVaultForm.querySelectorAll('input');
-  inputs.forEach(input => input.classList.add('modal-input'));
-  actions.append(cancel, submit);
-  privateVaultForm.append(actions);
-  sheet.append(handle, title, settings);
-  privateVaultDialog.setAttribute('aria-labelledby', title.id);
-  privateVaultDialog.replaceChildren(sheet);
-  document.body.append(privateVaultDialog);
-  settings.open = true;
-  const input = document.getElementById('private-vault-passphrase');
-  privateVaultDialog.showModal();
+  privateVaultStatus.textContent = '';
   privateVaultDialog.classList.add('open');
-  input.focus();
+  privateVaultDialog.showModal();
+  document.getElementById('private-vault-passphrase').focus();
   return new Promise(resolve => {
     privateVaultDialog.addEventListener('close', () => {
       privateVaultDialog.classList.remove('open');
       privateVaultForm.reset();
-      submit.classList.remove('btn', 'btn-blue');
-      privateVaultForm.querySelector('p').before(submit);
-      actions.remove();
-      inputs.forEach(input => input.classList.remove('modal-input'));
-      marker.replaceWith(settings);
-      privateVaultDialog.remove();
-      resolve(!!privateVault.ready);
+      resolve(privateVault.ready);
     }, { once: true });
   });
 }
 
-privateVaultDialog.addEventListener('cancel', event => {
+privateVaultDialog?.querySelector('.private-vault-cancel').addEventListener('click', () => privateVaultDialog.close());
+privateVaultDialog?.addEventListener('cancel', event => {
   if (privateVaultForm.querySelector('[type="submit"]').disabled) event.preventDefault();
 });
+
+async function reportPrivateRetry() {
+  if (await flushPrivateVault()) {
+    showBanner('非公開デッキをサーバーに保存しました', '#dcfce7', '#166534', Icons.html('checkCircle', {size:15}));
+  } else {
+    await showCmAlert({ title: 'サーバーに保存できませんでした', desc: privateVaultStatus.textContent });
+  }
+}
 
 async function privateVaultRequest(method, payload) {
   const session = getLoginSession();
@@ -347,7 +344,7 @@ function flushPrivateVault() {
 
 async function writePrivateVault() {
   const vault = privateVault;
-  privateVaultRetry.hidden = true;
+  if (privateVaultRetry) privateVaultRetry.style.display = 'none';
   try {
     while (vault.pending || vault.desired !== vault.saved || vault.migrateEncrypted) {
       privateVaultStatus.textContent = '非公開デッキを保存中…';
@@ -370,7 +367,6 @@ async function writePrivateVault() {
       vault.legacy = [];
     }
     privateVaultStatus.textContent = '非公開デッキをサーバーに保存済み';
-    privateVaultStatus.closest('details').hidden = true;
     return true;
   } catch (error) {
     privateVaultStatus.textContent = vault.conflict
@@ -378,15 +374,14 @@ async function writePrivateVault() {
       : error.message === 'size'
         ? '非公開デッキの保存容量を超えました。画像などを減らしてください。'
         : '非公開デッキをサーバーに保存できませんでした。';
-    privateVaultRetry.hidden = vault.conflict;
-    const settings = privateVaultStatus.closest('details');
-    settings.hidden = false;
-    settings.open = true;
+    if (privateVaultRetry && !vault.conflict) privateVaultRetry.style.display = '';
+    if (document.querySelector('.screen.active')?.id === 'screen-list') {
+      showBanner(privateVaultStatus.textContent, '#fffbeb', '#92400e', Icons.html('warning', {size:15}));
+    }
     return false;
   }
 }
 
-privateVaultRetry?.addEventListener('click', flushPrivateVault);
 privateVaultForm?.addEventListener('submit', async event => {
   event.preventDefault();
   const input = document.getElementById('private-vault-passphrase');
@@ -442,10 +437,9 @@ function acceptPrivateDecks(remote, restored, migrateEncrypted = false) {
   Object.assign(privateVault, { ready: true, saved: JSON.stringify(restored), revision: remote.revision, legacy, migrateEncrypted,
     decks: privateDecks, desired: JSON.stringify(privateDecks) });
   decks = loadDecks();
-  privateVaultForm.hidden = true;
+  if (privateVaultMigrate) privateVaultMigrate.style.display = 'none';
   if (document.querySelector('.screen.active')?.id === 'screen-list') renderDeckListUI();
   if (migrateEncrypted) void flushPrivateVault();
-  else privateVaultStatus.closest('details').hidden = true;
 }
 
 function loadPrivateDecks() {
@@ -454,8 +448,7 @@ function loadPrivateDecks() {
     privateVault.loading = privateVaultRequest('GET').then(remote => {
       privateVault.remote = remote;
       if (remote.ciphertext) {
-        privateVaultStatus.closest('details').hidden = false;
-        privateVaultForm.hidden = false;
+        if (privateVaultMigrate) privateVaultMigrate.style.display = '';
         privateVaultStatus.textContent = '以前の暗号化デッキがあります';
         return;
       }
@@ -479,7 +472,6 @@ async function requirePrivateVault() {
   await loadPrivateDecks();
   if (privateVault.ready && !privateVault.conflict) return true;
   if (privateVault.remote?.ciphertext && !privateVault.ready) return unlockPrivateVaultFromEditor();
-  if (privateVaultStatus) privateVaultStatus.closest('details').open = true;
   await showCmAlert({
     title: '非公開デッキのサーバー保存',
     desc: privateVaultStatus.textContent,

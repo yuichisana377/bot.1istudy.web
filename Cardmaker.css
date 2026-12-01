@@ -812,7 +812,6 @@ html, body {
 }
 .private-vault-dialog::backdrop { background: transparent; }
 .private-vault-dialog .modal-title { margin-top: 0; }
-.private-vault-dialog summary { display: none; }
 .private-vault-dialog label {
   display: block; margin-bottom: 5px; font-size: 12px;
   font-weight: 700; color: var(--text-secondary);
