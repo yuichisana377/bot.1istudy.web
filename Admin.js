@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Admin.js"]="8ff6b858fb";/*@end*/// 管理者専用ページ（他ページとは完全に分離。読み取り専用）
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Admin.js"]="6d207a513e";/*@end*/// 管理者専用ページ（他ページとは完全に分離。読み取り専用）
 (function () {
   const $ = (id) => document.getElementById(id);
   const sess = (() => { try { return JSON.parse(localStorage.getItem('sl_session')); } catch (e) { return null; } })();

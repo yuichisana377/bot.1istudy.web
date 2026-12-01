@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="8ff6b858fb";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="6d207a513e";/*@end*/// ============================================================
 //  Cardmaker-handwriting.js — 手書き解答パッド（漢字モード）
 //  ─────────────────────────────────────────────
 //  学習画面（screen-study）の自動採点で、解答入力欄の上に手書きキャンバスを出す。
@@ -12,6 +12,7 @@
   let canvas = null, ctx = null, scroller = null, bar = null;
   const WIDTH_FACTOR = 3;   // 書く場所の横幅＝表示幅の何倍か
   let strokes = [];          // [{xs:[], ys:[], ts:[]}]
+  let pointerId = null;
   let cur = null;            // 書いている最中のストローク
   let t0 = 0;
   let timer = null;
@@ -75,9 +76,12 @@
   }
 
   function onDown(e) {
-    if (e.button !== undefined && e.button > 0) return;
     e.preventDefault();
-    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    if (pointerId !== null || e.button > 0) return;
+    const input = el('study-answer-input');
+    if (document.activeElement === input) input.blur();
+    pointerId = e.pointerId;
+    try { canvas.setPointerCapture(pointerId); } catch (_) {}
     cancelTimer();
     if (!strokes.length) t0 = Date.now();
     const [x, y] = pos(e);
@@ -85,14 +89,15 @@
     redraw();
   }
   function onMove(e) {
-    if (!cur) return;
+    if (!cur || e.pointerId !== pointerId) return;
     e.preventDefault();
     const [x, y] = pos(e);
     cur.xs.push(x); cur.ys.push(y); cur.ts.push(Date.now() - t0);
     redraw();
   }
   function onUp(e) {
-    if (!cur) return;
+    if (!cur || e.pointerId !== pointerId) return;
+    pointerId = null;
     e.preventDefault();
     if (cur.xs.length > 400) { // 長すぎるストロークは間引く（サーバー側の上限対策）
       const step = Math.ceil(cur.xs.length / 400);
@@ -155,7 +160,7 @@
   // ── 公開関数（Cardmaker.js / Cardmaker.html から呼ぶ） ──
   window.hwClear = function () {
     cancelTimer(); seq++;
-    strokes = []; cur = null;
+    strokes = []; cur = null; pointerId = null;
     if (scroller) scroller.scrollLeft = 0;
     if (canvas) redraw();
     setStatus('');
@@ -178,10 +183,19 @@
     else if (inflight) { try { await inflight; } catch (_) {} }
   };
   // 採点が済んだら手書きパッドを隠す（次のカードでhwSetupが再び出す）。入力欄の値は残る。
+  function setHandwritingMode(enabled) {
+    const input = el('study-answer-input');
+    if (enabled && document.activeElement === input) input.blur();
+    input.readOnly = enabled;
+    el('hw-edit-answer').hidden = !enabled;
+    el('study-content').classList.toggle('study-handwriting-active', enabled);
+  }
   window.hwHide = function () {
     cancelTimer(); seq++;
     const wrap = el('study-handwriting-wrap');
     if (wrap) wrap.style.display = 'none';
+    setHandwritingMode(false);
+    cur = null; pointerId = null;
   };
   // 書く場所の大きさ（普通／大きい）を切り替える。高さだけ変わるので、書いた線はそのまま残る。
   function applySize(big) {
@@ -201,6 +215,7 @@
     const wrap = el('study-handwriting-wrap');
     if (!wrap) return;
     wrap.style.display = enabled ? '' : 'none';
+    setHandwritingMode(enabled);
     if (!enabled) { window.hwClear(); return; }
     if (!canvas) {
       canvas = el('hw-canvas');
@@ -213,6 +228,23 @@
       canvas.addEventListener('pointermove', onMove);
       canvas.addEventListener('pointerup', onUp);
       canvas.addEventListener('pointercancel', onUp);
+      canvas.addEventListener('lostpointercapture', onUp);
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+      const input = el('study-answer-input');
+      const editButton = el('hw-edit-answer');
+      editButton.addEventListener('click', () => {
+        input.readOnly = false;
+        input.focus();
+      });
+      input.addEventListener('input', () => {
+        if (editButton.hidden) return;
+        cancelTimer();
+        seq++;
+        setStatus('');
+      });
+      input.addEventListener('blur', () => {
+        if (!editButton.hidden) input.readOnly = true;
+      });
       window.addEventListener('resize', redraw);
     }
     window.hwClear();

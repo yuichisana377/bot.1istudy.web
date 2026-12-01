@@ -1032,6 +1032,16 @@ html, body {
 
 /* ★ 追加：手書き解答パッド（漢字モード）。Cardmaker-handwriting.js参照 */
 .study-hw-wrap { padding: 0 1rem .5rem; flex-shrink: 0; }
+.study-handwriting-active .study-top,
+.study-handwriting-active .study-hw-wrap,
+.study-handwriting-active .study-answer-input:read-only {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.study-handwriting-active .study-answer-input-wrap { display: flex; gap: .5rem; }
+.study-handwriting-active .study-answer-input { min-width: 0; }
+.study-handwriting-active .study-answer-input:read-only { pointer-events: none; }
+#hw-edit-answer { flex-shrink: 0; white-space: nowrap; }
+#hw-edit-answer[hidden] { display: none; }
 .hw-canvas-box { position: relative; }
 .hw-scroll {
   overflow-x: auto; overflow-y: hidden; box-sizing: border-box;
