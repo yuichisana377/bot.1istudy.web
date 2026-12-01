@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="7ec524044a";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="5c392025e7";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -238,12 +238,204 @@ function migrateGuildScopedLocalKey(oldKey, newKey) {
 
 const STORE_KEY = `cardmaker_decks_v1_${GUILD_ID}`;
 migrateGuildScopedLocalKey('cardmaker_decks_v1', STORE_KEY);
-function loadDecks() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; } }
+function readDeckCache() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; } }
+function loadDecks() {
+  const cached = readDeckCache();
+  return privateVault.key ? [...privateVault.decks, ...cached.filter(d => d.filename)] : cached;
+}
+
+const privateVault = {
+  key: null, decks: [], salt: '', revision: 0, desired: '[]', saved: '[]',
+  pending: null, saving: false, conflict: false, legacy: [],
+};
+const privateVaultContext = new TextEncoder().encode(JSON.stringify(['CardMaker', 1, GUILD_ID, String(STUDENT.id)]));
+const privateVaultForm = document.getElementById('private-vault-form');
+const privateVaultStatus = document.getElementById('private-vault-status');
+const privateVaultRetry = document.getElementById('private-vault-retry');
+
+async function privateVaultRequest(method, payload) {
+  const session = getLoginSession();
+  if (!session?.session_token || String(session.student_id) !== String(STUDENT.id)) {
+    throw new Error('CardMakerを開き直してログインしてください。');
+  }
+  const headers = { Authorization: 'Bearer ' + session.session_token };
+  if (payload) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`${API_BASE}cardmaker_private_vault?guild_id=${encodeURIComponent(GUILD_ID)}`, {
+    method, headers, body: payload && JSON.stringify(payload), cache: 'no-store',
+    signal: AbortSignal.timeout(30000),
+  });
+  const data = await res.json();
+  if (res.status === 409) privateVault.conflict = true;
+  if (!res.ok || !data.ok) throw new Error('vault request failed');
+  return data;
+}
+
+async function derivePrivateVaultKey(passphrase, salt) {
+  const material = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey'],
+  );
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: Uint8Array.from(salt.match(/../g), byte => parseInt(byte, 16)),
+      iterations: 600000, hash: 'SHA-256' },
+    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
+  );
+}
+
+async function encryptPrivateVault(snapshot) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: privateVaultContext },
+    privateVault.key, new TextEncoder().encode(snapshot),
+  );
+  const bytes = new Uint8Array(iv.length + ciphertext.byteLength);
+  bytes.set(iv);
+  bytes.set(new Uint8Array(ciphertext), iv.length);
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
+  }
+  return btoa(chunks.join(''));
+}
+
+async function flushPrivateVault() {
+  const vault = privateVault;
+  if (!vault.key || vault.saving || vault.conflict) return;
+  vault.saving = true;
+  privateVaultRetry.hidden = true;
+  try {
+    while (vault.pending || vault.desired !== vault.saved || !vault.revision) {
+      privateVaultStatus.textContent = '非公開デッキを暗号化して保存中…';
+      if (!vault.pending) {
+        const snapshot = vault.desired;
+        const ciphertext = await encryptPrivateVault(snapshot);
+        if (ciphertext.length > 30 * 1024 * 1024) {
+          throw new Error('size');
+        }
+        vault.pending = { snapshot, payload: { revision: vault.revision, salt: vault.salt, ciphertext } };
+      }
+      const response = await privateVaultRequest('PUT', vault.pending.payload);
+      vault.revision = response.revision;
+      vault.saved = vault.pending.snapshot;
+      vault.pending = null;
+    }
+    if (vault.legacy.length) {
+      const migrated = new Set(vault.legacy.map(d => JSON.stringify(d)));
+      localStorage.setItem(STORE_KEY, JSON.stringify(readDeckCache()
+        .filter(d => d.filename || !migrated.has(JSON.stringify(d)))));
+      vault.legacy = [];
+    }
+    privateVaultStatus.textContent = '非公開デッキをサーバーに保存済み';
+  } catch (error) {
+    privateVaultStatus.textContent = vault.conflict
+      ? '別の端末またはタブで更新されました。この画面の変更は未保存です。必要なデッキをCSVで書き出してからページを開き直してください。'
+      : error.message === 'size'
+        ? '非公開デッキの保存容量を超えました。画像などを減らしてください。'
+        : '非公開デッキをサーバーに保存できませんでした。';
+    privateVaultRetry.hidden = vault.conflict;
+    privateVaultStatus.closest('details').open = true;
+  } finally {
+    vault.saving = false;
+  }
+}
+
+privateVaultRetry?.addEventListener('click', flushPrivateVault);
+privateVaultForm?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = document.getElementById('private-vault-passphrase');
+  const confirmation = document.getElementById('private-vault-confirm');
+  const button = privateVaultForm.querySelector('button');
+  const passphrase = input.value;
+  const repeated = confirmation.value;
+  input.value = '';
+  confirmation.value = '';
+  button.disabled = true;
+  privateVaultStatus.textContent = '確認中…';
+  try {
+    if (!globalThis.crypto?.subtle) throw new Error('このブラウザでは暗号化を利用できません。');
+    const remote = await privateVaultRequest('GET').catch(() => {
+      throw new Error('サーバーから非公開デッキを取得できませんでした。');
+    });
+    if (!remote.revision && Array.from(passphrase).length < 16) {
+      throw new Error('初回のパスフレーズは16文字以上にしてください。');
+    }
+    if (!remote.revision && passphrase !== repeated) {
+      throw new Error('確認用のパスフレーズが一致しません。');
+    }
+    const salt = remote.salt || Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, '0')).join('');
+    const key = await derivePrivateVaultKey(passphrase, salt);
+    let saved = '[]';
+    if (remote.revision) {
+      try {
+        const bytes = Uint8Array.from(atob(remote.ciphertext), c => c.charCodeAt(0));
+        const decrypted = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: privateVaultContext },
+          key, bytes.subarray(12),
+        );
+        saved = new TextDecoder().decode(decrypted);
+      } catch {
+        throw new Error('ロックを解除できませんでした。パスフレーズを確認してください。');
+      }
+    }
+    const restored = JSON.parse(saved);
+    if (!Array.isArray(restored) || restored.some(d => !d || typeof d.id !== 'string'
+      || d.filename || !Array.isArray(d.cards))) {
+      throw new Error('非公開デッキの保存形式を読み込めませんでした。');
+    }
+    const legacy = readDeckCache().filter(d => !d.filename);
+    const byId = new Map(restored.map(d => [d.id, d]));
+    for (const draft of legacy) {
+      if (!byId.has(draft.id)) byId.set(draft.id, draft);
+      else if (JSON.stringify(byId.get(draft.id)) !== JSON.stringify(draft)) {
+        const id = genId();
+        byId.set(id, { ...draft, id, name: draft.name + '（この端末の下書き）' });
+      }
+    }
+    const privateDecks = [...byId.values()];
+    Object.assign(privateVault, { key, salt, saved, revision: remote.revision, legacy,
+      decks: privateDecks, desired: JSON.stringify(privateDecks) });
+    decks = loadDecks();
+    privateVaultForm.hidden = true;
+    renderDeckListUI();
+    void flushPrivateVault();
+  } catch (error) {
+    privateVaultStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+window.addEventListener('beforeunload', event => {
+  const vault = privateVault;
+  if (vault.key && (!vault.revision || vault.pending || vault.desired !== vault.saved)) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
+
+async function requirePrivateVault() {
+  if (privateVault.key && !privateVault.conflict) return true;
+  if (privateVaultStatus) privateVaultStatus.closest('details').open = true;
+  await showCmAlert({
+    title: '非公開デッキのサーバー保存',
+    desc: '一覧の「非公開デッキのサーバー保存」を開いて、設定またはロック解除をしてください。',
+  });
+  return false;
+}
 // ★ 修正：localStorage の容量（約5MB）を超えると setItem が例外を投げる。以前はここで
 //   例外のまま落ちていたため、サーバーから取れた最新の一覧が保存されず、一覧を開き直すたびに
 //   loadDecks() が「容量が溢れる前の古い一覧」を読み戻して、新しいデッキが出なくなっていた。
 //   公開済みデッキのカード本体はサーバーから取り直せるので、溢れたら本体を外して保存し直す。
 function saveDecks(d) {
+  if (privateVault.key) {
+    privateVault.decks = d.filter(deck => !deck.filename);
+    const snapshot = JSON.stringify(privateVault.decks);
+    if (snapshot !== privateVault.desired) {
+      privateVault.desired = snapshot;
+      void flushPrivateVault();
+    }
+    d = [...readDeckCache().filter(deck => !deck.filename), ...d.filter(deck => deck.filename)];
+  }
   try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); return; } catch (e) {}
   try {
     let dirty; try { dirty = deckSyncDirty; } catch (e) { dirty = new Set(); } // 宣言より前に呼ばれても落ちないように
@@ -2155,7 +2347,7 @@ async function fetchAndMergeDecks() {
     const myNick = getLoginSession()?.nickname;
     const existing = decks.find(d => d.filename === s.filename)
       || (s.count === 0 && s.incomplete && myNick && s.published_by === myNick
-          ? decks.find(d => !d.filename && d.name === s.name) : undefined);
+          ? decks.find(d => !d.filename && d.planPublish && d.name === s.name) : undefined);
     // ★ この端末で既にカード本体を読み込み済みなら、それを引き継いで再取得を省く。
     //   未読み込みなら空配列のままにし、開いたときに取得する。
     // ★ 修正：ただし、サーバー側の最新枚数（s.count）がこの端末にキャッシュ済みの
@@ -2220,9 +2412,9 @@ async function fetchAndMergeDecks() {
         : (existing ? (existing.folderId || null) : null),
     };
   });
-  const publishedNames = new Set(fetched.map(f => f.name));
+  const publishedIds = new Set(fetched.map(f => f.id));
   // ★ ローカル限定デッキ（未公開）は常にカード本体を持っているので cardsLoaded=true 扱い
-  const localOnly = decks.filter(d => !d.filename && !publishedNames.has(d.name))
+  const localOnly = decks.filter(d => !d.filename && !publishedIds.has(d.id))
     .map(d => ({ ...d, cardsLoaded: true }));
   decks = [...localOnly, ...fetched];
   saveDecks(decks);
@@ -2682,14 +2874,22 @@ function triggerCsvDownload(deckName, content) {
 
 async function menuUnpublish() {
   closeModal('modal-deck-menu');
-  const deck = decks.find(d => d.id === menuTargetId);
+  let deck = decks.find(d => d.id === menuTargetId);
   if (!deck || !deck.filename) return;
   const ok = await showCmConfirm({
     title: '非公開に戻しますか？',
-    desc: `「${deck.name}」をGitHubから削除して非公開に戻します。`,
+    desc: `「${deck.name}」を公開一覧から削除し、暗号化して保存します。公開中に作られたコピーやGitHubの履歴には内容が残る場合があります。`,
     okLabel: '非公開に戻す', okStyle: 'danger',
   });
   if (!ok) return;
+  if (!await requirePrivateVault()) return;
+  const deckId = deck.id;
+  const loaded = await ensureDeckCardsLoaded(deckId, true);
+  deck = decks.find(d => d.id === deckId);
+  if (!loaded.ok || !deck?.filename || !deck.cardsLoaded) {
+    await showCmAlert({ title: '非公開に戻せませんでした', desc: 'カードを読み込めませんでした。時間を置いてもう一度お試しください。' });
+    return;
+  }
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
@@ -2711,6 +2911,7 @@ async function menuUnpublish() {
     deck.filename = null; deck.count = undefined; deck.published_by = null; deck.incomplete = false;
     deck.planPublish = false; // ★ 追加：明示的に非公開へ戻した場合は「作成中」ではなく「非公開」表示にする
     deck.notYetPublished = true; // ★ 追加：再度公開する場合は改めて「公開して保存」を経る必要がある状態に戻す
+    decks = decks.filter(d => d.id !== deck.id).concat(deck);
     saveDecks(decks); renderDeckListUI();
     showBanner('非公開に戻しました', '#f1f5f9', '#334155', Icons.cmHtml('unpublish', {size:15}));
   } catch(e) {
@@ -3046,13 +3247,14 @@ async function startEdit() {
   const input   = document.getElementById('new-set-name').value.trim();
   if (!input) { shake('new-set-name'); return; }
   if (await warnIfBugChars(input, 'new-set-name')) return;
+  const planPublish = document.getElementById('new-plan-publish').checked;
+  if (!planPublish && !await requirePrivateVault()) return;
   // ★ 追加：サーバーへの登録待ち（announceNewDeckToServer）の間、
   //   ボタンが押せた／今処理中だと分かるようスピナー表示に切り替える。
   const btn = document.getElementById('btn-create-deck');
   setBtnLoading(btn, true, '作成中…');
   const name = subject ? `${subject} ${input}` : input;
   // ★ 追加：このデッキを公開予定として作成するかどうか（デフォルトtrue＝公開予定）
-  const planPublish = document.getElementById('new-plan-publish').checked;
   // ★ 変更：「多肢選択デッキにする」トグルは廃止した。カードの種別（通常／選択式／並び替え）は
   //   カードごとに選ぶ方式になり、choice_mode は「全カードが選択式なら true」とサーバーが自動で決める。
   //   deck.choiceMode は旧データ互換のための読み取り専用の値なので、新規作成時は常に null。
@@ -5678,7 +5880,8 @@ async function startStudyMode(mode, skipSettingsCheck) {
   loadUnderstandingBadge(); // ★ 追加：みんなの「わかる率」を右上に読み込む（非同期・表示はブロックしない）
   // ★ 追加：勉強ログのタイマーが止まっていれば自動計測を始める（非同期・表示はブロックしない）。
   //   科目はプレイ中のデッキのもの（フォルダをまとめてプレイ中は科目が1つに定まらないため無し）を引き継ぐ。
-  startCardPlay(studyBaseTitle, studyIsFolder ? null : (quizDeck && quizDeck.subject));
+  startCardPlay(studyIsFolder || quizDeck?.filename ? studyBaseTitle : '非公開デッキ',
+    studyIsFolder ? null : (quizDeck?.filename ? quizDeck.subject : null));
 }
 
 // ============================================================
@@ -5887,6 +6090,8 @@ function isDescriptiveAnswerText(s) {
 // skipKeys: applyServerChoiceCaches()が既にサーバーの事前生成結果で差し替え
 //   済みのカードキー一覧（Set）。二重にAIへ問い合わせないよう除外する。
 async function scheduleFourChoiceAiEnhancement(skipKeys) {
+  // Folder choices can include answers from other decks in the same study session.
+  if (!studyUsesOnlyPublicDecks()) return;
   const myToken = _fourChoiceAiRunToken;
   const session = getLoginSession();
   if (!session || !session.session_token) return;
@@ -5907,7 +6112,7 @@ async function scheduleFourChoiceAiEnhancement(skipKeys) {
   //   2回目以降は3問ずつに戻す（総リクエスト数と速度のバランス）。
   let start = 0, isFirstBatch = true;
   while (start < entries.length) {
-    if (myToken !== _fourChoiceAiRunToken) return; // ★ 学習をやり直す等で無効化されていたら中断
+    if (myToken !== _fourChoiceAiRunToken || !studyUsesOnlyPublicDecks()) return;
     const batchSize = isFirstBatch ? 1 : 3;
     const batch = entries.slice(start, start + batchSize);
     start += batchSize;
@@ -6001,8 +6206,8 @@ function renderStudyChoices(entry) {
   // ★ AI生成の4択（通常プレイ）だけ「選択肢を報告」ボタンを出す。
   //   画面に実際に描いた内容を控え、報告ではそれをそのまま送る（描画後にAI差し替えが届いても、見ていない選択肢を送らないため）。
   const card = studyCards[studyIdx];
-  _renderedChoiceReport = (entry.ai && card) ? { key: cardKey(card), card, entry: { choices: [...entry.choices], correctIndices: [...entry.correctIndices], shortlist: [...(entry.shortlist || [])] } } : null;
-  document.getElementById('study-choice-report-wrap').style.display = entry.ai ? '' : 'none';
+  _renderedChoiceReport = (entry.ai && card && studyUsesOnlyPublicDecks()) ? { key: cardKey(card), card, entry: { choices: [...entry.choices], correctIndices: [...entry.correctIndices], shortlist: [...(entry.shortlist || [])] } } : null;
+  document.getElementById('study-choice-report-wrap').style.display = _renderedChoiceReport ? '' : 'none';
   refreshChoiceReportBtn();
 }
 
@@ -6010,6 +6215,11 @@ function renderStudyChoices(entry) {
 const _reportedChoiceKeys = new Set();
 const _reportingChoiceKeys = new Set(); // 送信中（二重送信防止）
 let _renderedChoiceReport = null;
+function studyUsesOnlyPublicDecks() {
+  return studyIsFolder
+    ? folderPlayDecks.every(d => !!decks.find(deck => deck.id === d.id)?.filename)
+    : !!decks.find(d => d.id === studyDeckId)?.filename;
+}
 function refreshChoiceReportBtn() {
   const btn = document.getElementById('study-choice-report-btn');
   const cur = _renderedChoiceReport;
@@ -6020,11 +6230,11 @@ function refreshChoiceReportBtn() {
 }
 async function reportStudyChoices() {
   const cur = _renderedChoiceReport;
-  if (!cur) return;
+  if (!cur || !studyUsesOnlyPublicDecks()) return;
   const { key, card, entry } = cur;
   if (_reportedChoiceKeys.has(key) || _reportingChoiceKeys.has(key)) return;
   const ok = await showCmConfirm({ title: 'この選択肢を報告しますか？', desc: 'デッキ名・問題番号・問題・答え・表示された選択肢・誤答プール全体が管理者に送られます。', okLabel: '報告する' });
-  if (!ok) return;
+  if (!ok || !studyUsesOnlyPublicDecks()) return;
   const session = getLoginSession();
   if (!session) return;
   // フォルダ学習ではカードに__deckIdが付いているので、それで所属デッキを特定する

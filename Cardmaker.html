@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="7ec524044a">
-<script src="/Version.js?v=7ec524044a"></script>
+<meta name="app-version" content="5c392025e7">
+<script src="/Version.js?v=5c392025e7"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>CardMaker — 学生勉強会web</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/Style.css?v=7ec524044a">
-<link rel="stylesheet" href="/Cardmaker.css?v=7ec524044a">
+<link rel="stylesheet" href="/Style.css?v=5c392025e7">
+<link rel="stylesheet" href="/Cardmaker.css?v=5c392025e7">
 <!-- ★ 追加：数式（分数・ルートなど）をきれいに表示するためのKaTeX -->
 <!-- ★ 更新（2026/08/20）：0.16.11に出力エスケープ不備の既知脆弱性（Snyk:
      SNYK-JS-KATEX-8647963, Medium）があったため0.16.21以降へ更新。
@@ -175,6 +175,20 @@ window.addEventListener('error', function (e) {
         </div>
         <span class="quiz-banner-arrow">›</span>
       </a>
+      <details>
+        <summary>非公開デッキのサーバー保存</summary>
+        <form id="private-vault-form">
+          <label for="private-vault-passphrase">非公開デッキ専用のパスフレーズ</label>
+          <input id="private-vault-passphrase" type="password" autocomplete="off" required>
+          <label for="private-vault-confirm">パスフレーズの確認（初回のみ）</label>
+          <input id="private-vault-confirm" type="password" autocomplete="off">
+          <button type="submit">設定・ロック解除</button>
+          <p>初回はログイン用とは別に、推測されにくい16文字以上のパスフレーズを設定してください。別の端末でも同じパスフレーズで開きます。忘れると復元できません。</p>
+          <p>この端末に保存済みの非公開デッキも、解除すると現在のアカウントに移行されます。</p>
+        </form>
+        <p id="private-vault-status" role="status">ロック中</p>
+        <button id="private-vault-retry" type="button" hidden>保存を再試行</button>
+      </details>
       <div class="folder-breadcrumb" id="folder-breadcrumb" style="display:none"></div>
       <!-- ★ 追加：今開いているフォルダに説明が設定されていれば表示する -->
       <div class="folder-desc" id="folder-desc" style="display:none"></div>
@@ -874,14 +888,14 @@ window.addEventListener('error', function (e) {
   <button type="button" class="img-lightbox-close" id="img-lightbox-close" aria-label="閉じる">✕</button>
 </div>
 
-<script src="/Icons.js?v=7ec524044a"></script>
-<script src="/SwipeGuard.js?v=7ec524044a"></script>
-<script src="/Dropdown.js?v=7ec524044a"></script>
-<script src="/Common.js?v=7ec524044a"></script>
-<script src="/Cardmaker.js?v=7ec524044a"></script>
-<script src="/PendingDeleteCheck.js?v=7ec524044a"></script>
-<script src="/WarningCheck.js?v=7ec524044a"></script>
-<script src="/PendingShareCheck.js?v=7ec524044a"></script>
-<script src="/QuizRoomNotify.js?v=7ec524044a"></script>
+<script src="/Icons.js?v=5c392025e7"></script>
+<script src="/SwipeGuard.js?v=5c392025e7"></script>
+<script src="/Dropdown.js?v=5c392025e7"></script>
+<script src="/Common.js?v=5c392025e7"></script>
+<script src="/Cardmaker.js?v=5c392025e7"></script>
+<script src="/PendingDeleteCheck.js?v=5c392025e7"></script>
+<script src="/WarningCheck.js?v=5c392025e7"></script>
+<script src="/PendingShareCheck.js?v=5c392025e7"></script>
+<script src="/QuizRoomNotify.js?v=5c392025e7"></script>
 </body>
 </html>
