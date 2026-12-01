@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="5c392025e7";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="10a1392b25";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -246,7 +246,7 @@ function loadDecks() {
 
 const privateVault = {
   key: null, decks: [], salt: '', revision: 0, desired: '[]', saved: '[]',
-  pending: null, saving: false, conflict: false, legacy: [],
+  pending: null, saving: null, conflict: false, legacy: [],
 };
 const privateVaultContext = new TextEncoder().encode(JSON.stringify(['CardMaker', 1, GUILD_ID, String(STUDENT.id)]));
 const privateVaultForm = document.getElementById('private-vault-form');
@@ -297,10 +297,16 @@ async function encryptPrivateVault(snapshot) {
   return btoa(chunks.join(''));
 }
 
-async function flushPrivateVault() {
+function flushPrivateVault() {
+  if (!privateVault.key || privateVault.conflict) return Promise.resolve(false);
+  if (!privateVault.saving) {
+    privateVault.saving = writePrivateVault().finally(() => { privateVault.saving = null; });
+  }
+  return privateVault.saving;
+}
+
+async function writePrivateVault() {
   const vault = privateVault;
-  if (!vault.key || vault.saving || vault.conflict) return;
-  vault.saving = true;
   privateVaultRetry.hidden = true;
   try {
     while (vault.pending || vault.desired !== vault.saved || !vault.revision) {
@@ -325,6 +331,7 @@ async function flushPrivateVault() {
       vault.legacy = [];
     }
     privateVaultStatus.textContent = '非公開デッキをサーバーに保存済み';
+    return true;
   } catch (error) {
     privateVaultStatus.textContent = vault.conflict
       ? '別の端末またはタブで更新されました。この画面の変更は未保存です。必要なデッキをCSVで書き出してからページを開き直してください。'
@@ -333,8 +340,7 @@ async function flushPrivateVault() {
         : '非公開デッキをサーバーに保存できませんでした。';
     privateVaultRetry.hidden = vault.conflict;
     privateVaultStatus.closest('details').open = true;
-  } finally {
-    vault.saving = false;
+    return false;
   }
 }
 
@@ -436,13 +442,15 @@ function saveDecks(d) {
     }
     d = [...readDeckCache().filter(deck => !deck.filename), ...d.filter(deck => deck.filename)];
   }
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); return; } catch (e) {}
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); return true; } catch (e) {}
   try {
     let dirty; try { dirty = deckSyncDirty; } catch (e) { dirty = new Set(); } // 宣言より前に呼ばれても落ちないように
     const slim = d.map(x => (x.filename && !dirty.has(x.id) && x.id !== currentDeckId)
       ? { ...x, cards: [], cardsLoaded: false } : x);
     localStorage.setItem(STORE_KEY, JSON.stringify(slim));
+    return true;
   } catch (e) { console.warn('[cardmaker] デッキ一覧をこの端末に保存できませんでした', e); }
+  return false;
 }
 function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 
@@ -3220,7 +3228,7 @@ async function menuDelete() {
 // ── 新規作成 ──────────────────────────
 function openNewSet() {
   document.getElementById('new-set-name').value = '';
-  document.getElementById('new-plan-publish').checked = true; // ★ 追加：毎回デフォルトで「公開予定」に戻す
+  document.getElementById('new-plan-publish').checked = false;
   showScreen('new');
   loadSubjects();
   setTimeout(() => document.getElementById('new-set-name').focus(), 200);
@@ -3254,7 +3262,7 @@ async function startEdit() {
   const btn = document.getElementById('btn-create-deck');
   setBtnLoading(btn, true, '作成中…');
   const name = subject ? `${subject} ${input}` : input;
-  // ★ 追加：このデッキを公開予定として作成するかどうか（デフォルトtrue＝公開予定）
+  // 公開予定は作成者が選んだ場合だけ有効にする。
   // ★ 変更：「多肢選択デッキにする」トグルは廃止した。カードの種別（通常／選択式／並び替え）は
   //   カードごとに選ぶ方式になり、choice_mode は「全カードが選択式なら true」とサーバーが自動で決める。
   //   deck.choiceMode は旧データ互換のための読み取り専用の値なので、新規作成時は常に null。
@@ -3578,7 +3586,32 @@ async function saveCard(mode) {
     //   （画面遷移で decks 配列が入れ替わっても更新が失われないようにするため）
     publishDeck(deck.id, choice === 'complete');
   } else if (mode === 'local') {
-    saveDecks(decks);
+    const cached = saveDecks(decks);
+    if (!deck.filename) {
+      const saveBtn = document.getElementById('btn-save-local');
+      if (!privateVault.key) {
+        if (!cached) {
+          clearEditor(); renderCreatedList();
+          await showCmAlert({ title: '保存できませんでした', desc: '端末に保存できませんでした。サーバー保存には一覧でロック解除が必要です。' });
+          return;
+        }
+        showScreen('list');
+        privateVaultStatus?.closest('details')?.setAttribute('open', '');
+        await showCmAlert({ title: 'ロックを解除して保存してください', desc: 'サーバーには未保存です。変更はこの端末に一時保存しました。一覧でロックを解除すると、暗号化してサーバーへ保存されます。' });
+        return;
+      }
+      setBtnLoading(saveBtn, true, 'サーバーに保存中…');
+      const ok = await flushPrivateVault();
+      setBtnLoading(saveBtn, false);
+      if (!ok) {
+        clearEditor(); renderCreatedList();
+        await showCmAlert({ title: 'サーバーに保存できませんでした', desc: privateVaultStatus.textContent });
+        return;
+      }
+      showScreen('list');
+      showBanner('非公開デッキをサーバーに保存しました', '#dcfce7', '#166534', Icons.html('checkCircle', {size:15}));
+      return;
+    }
     // ★ 2026/08/27時点：openEditDeck()が「保存」ボタン自体をfilenameがある
     //   デッキでは隠すようにしたため、通常はこの`if (deck.filename)`には
     //   到達しない（そのようなデッキは必ず「公開して保存」＝mode==='publish'
