@@ -190,7 +190,7 @@ window.addEventListener('error', function (e) {
         <button type="button" class="qz-toggle-opt active" onclick="setScoreMode('total')">合計点</button>
         <button type="button" class="qz-toggle-opt" onclick="setScoreMode('average')">平均点（1問あたり）</button>
       </div>
-      <p class="qz-hint">途中参加した人は出題済みの問題を解けず合計点で不利になります。「平均点」にすると、参加していた問題数で割った1問あたりの点数で順位を決めます。</p>
+      <p class="qz-hint">「合計点」では、途中参加後の4問で正答率を計測し、正答率が近い参加者の点数から始めます。「平均点」では、1問あたりの点数で順位を決めます。</p>
     </div>
 
     <!-- ★ 追加：詳細設定は専用画面に分離（screen-host-advanced）。今後も
@@ -476,7 +476,7 @@ window.addEventListener('error', function (e) {
 <script src="/Common.js?v=7ec524044a"></script>
 <script src="QuizFx.js?v=7ec524044a"></script>
 <script src="/WarningCheck.js?v=7ec524044a"></script>
-<script src="Quiz.js?v=7ec524044a"></script>
+<script src="Quiz.js?v=7ec524044a-2"></script>
 <div class="site-credit">Made with Claude (Anthropic)</div>
 </body>
 </html>

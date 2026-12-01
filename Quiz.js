@@ -1179,7 +1179,7 @@ function renderPlayScreen(room, opts) {
 
   document.getElementById(progressId).textContent = `Q ${room.current_q + 1} / ${room.total_questions}`;
   const me = room.players.find(p => p.id === STUDENT.id);
-  document.getElementById(scoreId).textContent = `${me?.score ?? 0}${me?.score_unit || '点'}`;
+  document.getElementById(scoreId).textContent = quizScoreText(me || { score: 0 });
 
   // ★ 追加：途中参加でこの問題にはまだ混ざれない「見学中」の場合は、問題・選択肢の
   //   代わりに専用の案内だけを出す（ホストは常にactive_from_q=0なのでspectatingにはならない）。
@@ -1411,6 +1411,11 @@ async function voteQuiz(path, btn) {
 // ★ 修正：正解発表(reveal)中は、サーバーが players に answered/correct を
 //   含めて返すようになったので、その問題への各参加者の◯×も一緒に表示する。
 //   （出題中は correct フィールド自体が来ないので、その場合は何も表示しない）
+function quizScoreText(player) {
+  if (player.calibration_progress != null) return `計測中 ${player.calibration_progress}/4`;
+  return `${player.score}${player.score_unit || '点'}`;
+}
+
 function miniLeaderboardHtml(players) {
   return players.map((p, i) => `
     <div class="qz-lb-row">
@@ -1418,7 +1423,7 @@ function miniLeaderboardHtml(players) {
       <span class="qz-avatar" style="background:${escapeHtml(p.color)};color:${escapeHtml(p.text_color)}">${escapeHtml((p.nickname || '').slice(0, 2).toUpperCase())}</span>
       <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>
       ${quizMarkHtml(p)}
-      <span class="qz-lb-score">${p.score}${escapeHtml(p.score_unit || '点')}</span>
+      <span class="qz-lb-score">${escapeHtml(quizScoreText(p))}</span>
     </div>`).join('');
 }
 
@@ -1445,33 +1450,36 @@ function renderRanking(room) {
   showScreenQ('ranking');
   const listEl = document.getElementById('rk-list');
 
-  const myIndex = room.players.findIndex(p => p.id === STUDENT.id);
+  const ranked = room.players.filter(p => p.calibration_progress == null);
+  const myIndex = ranked.findIndex(p => p.id === STUDENT.id);
+  const me = room.players.find(p => p.id === STUDENT.id);
   document.getElementById('rk-my-rank').textContent = myIndex !== -1
-    ? `あなたは 現在 ${myIndex + 1}位 / ${room.players.length}人中`
-    : '';
+    ? `あなたは 現在 ${myIndex + 1}位 / ${ranked.length}人中`
+    : (me ? quizScoreText(me) : '');
 
   const firstTops = {};  // First：描画し直す前の各行の位置
   const firstRanks = {}; // ★ 追加：描画し直す前の各行の順位（▲▼矢印の判定用）
-  [...listEl.children].forEach((row, i) => {
+  [...listEl.children].forEach(row => {
     firstTops[row.dataset.playerId] = row.getBoundingClientRect().top;
-    firstRanks[row.dataset.playerId] = i + 1;
+    if (row.dataset.rank) firstRanks[row.dataset.playerId] = Number(row.dataset.rank);
   });
   const isFirstReveal = !Object.keys(firstTops).length; // このルームで途中経過を見せるのが初回か
 
   // Last：新しい順位でDOMを作り直す（自分の行は一目で分かるようにハイライトする）
   listEl.innerHTML = room.players.map((p, i) => {
+    const rank = p.calibration_progress == null ? i + 1 : null;
     const oldRank = firstRanks[p.id];
     let moveHtml = '';
-    if (oldRank !== undefined && oldRank !== i + 1) {
-      moveHtml = `<span class="qz-rank-move ${oldRank > i + 1 ? 'up' : 'down'}"></span>`;
+    if (rank !== null && oldRank !== undefined && oldRank !== rank) {
+      moveHtml = `<span class="qz-rank-move ${oldRank > rank ? 'up' : 'down'}"></span>`;
     }
     return `
-    <div class="qz-lb-row${p.id === STUDENT.id ? ' qz-lb-row-me' : ''}" data-player-id="${p.id}">
-      <span class="qz-lb-rank">${i + 1}${moveHtml}</span>
+    <div class="qz-lb-row${p.id === STUDENT.id ? ' qz-lb-row-me' : ''}" data-player-id="${p.id}" data-rank="${rank ?? ''}">
+      <span class="qz-lb-rank">${rank ?? '—'}${moveHtml}</span>
       <span class="qz-avatar" style="background:${escapeHtml(p.color)};color:${escapeHtml(p.text_color)}">${escapeHtml((p.nickname || '').slice(0, 2).toUpperCase())}</span>
       <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>
       ${p.time_sec != null ? `<span class="qz-lb-time">${Number(p.time_sec).toFixed(1)}${escapeHtml(p.time_unit || '秒')}</span>` : ''}
-      <span class="qz-lb-score">${p.score}${escapeHtml(p.score_unit || '点')}</span>
+      <span class="qz-lb-score">${escapeHtml(quizScoreText(p))}</span>
     </div>`;
   }).join('');
 
@@ -1483,7 +1491,7 @@ function renderRanking(room) {
   if (isFirstReveal) {
     // ★ 前回位置が無く移動アニメーションを付けられない代わりに、上から順に
     //   少しずつ遅れて現れる演出にする（モーションを増やす③）。
-    [...listEl.children].forEach((row, i) => {
+    [...listEl.children].forEach(row => {
       row.style.animation = `qzRowIn .4s cubic-bezier(.2,.8,.2,1) both`;
       row.style.animationDelay = `${Math.min(i * 35, 350)}ms`;
     });
@@ -2283,7 +2291,8 @@ function renderResult(room) {
   //   短い方が上）に並べ済みなので、ここで再ソートしない（以前はスコアだけで
   //   再ソートしていたため、サーバー側のタイブレークが反映されず崩れていた）。
   const sorted = room.players;
-  const podiumOrder = [sorted[1], sorted[0], sorted[2]]; // 2位・1位・3位の順で表示（真ん中が1位）
+  const ranked = sorted.filter(p => p.calibration_progress == null);
+  const podiumOrder = [ranked[1], ranked[0], ranked[2]]; // 2位・1位・3位の順で表示（真ん中が1位）
   // ★ 修正：以前は金・銀・銅の3つが同じ形のアイコンを色だけ変えて表示していたため、
   //   色の差が分かりにくく「全部1位に見える」という指摘があった。線画から塗りつぶしに変え、
   //   色そのものもよりはっきり離す（銀は明度を落とし、銅は彩度を上げる）ことで見分けやすくした。
@@ -2309,11 +2318,11 @@ function renderResult(room) {
   // ★ 追加：自分の行を一目で分かるようにハイライトする
   document.getElementById('result-list').innerHTML = sorted.map((p, i) => `
     <div class="qz-lb-row${p.id === STUDENT.id ? ' qz-lb-row-me' : ''}">
-      <span class="qz-lb-rank">${i + 1}</span>
+      <span class="qz-lb-rank">${p.calibration_progress == null ? i + 1 : '—'}</span>
       <span class="qz-avatar" style="background:${escapeHtml(p.color)};color:${escapeHtml(p.text_color)}">${escapeHtml((p.nickname || '').slice(0, 2).toUpperCase())}</span>
       <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>
       ${p.time_sec != null ? `<span class="qz-lb-time">${Number(p.time_sec).toFixed(1)}${escapeHtml(p.time_unit || '秒')}</span>` : ''}
-      <span class="qz-lb-score" data-n="${Number(p.score) || 0}" data-unit="${escapeHtml(p.score_unit || '点')}">${p.score}${escapeHtml(p.score_unit || '点')}</span>
+      <span class="qz-lb-score"${p.calibration_progress == null ? ` data-n="${Number(p.score) || 0}" data-unit="${escapeHtml(p.score_unit || '点')}"` : ''}>${escapeHtml(quizScoreText(p))}</span>
     </div>`).join('');
   if (window.QzFx) {
     QzFx.countUp(document.getElementById('screen-result'));
