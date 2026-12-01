@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["WarningCheck.js"]="10a1392b25";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["WarningCheck.js"]="a4ab67acf4";/*@end*/// ============================================================
 //  WarningCheck.js — 個人宛の警告を、本人に1回だけアプリ内で表示する
 //  ─────────────────────────────
 //  サーバー側（bot.py /pending_warnings・/ack_warning）に、本人宛の未確認の警告が

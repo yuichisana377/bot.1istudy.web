@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="10a1392b25";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="a4ab67acf4";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -252,6 +252,36 @@ const privateVaultContext = new TextEncoder().encode(JSON.stringify(['CardMaker'
 const privateVaultForm = document.getElementById('private-vault-form');
 const privateVaultStatus = document.getElementById('private-vault-status');
 const privateVaultRetry = document.getElementById('private-vault-retry');
+const privateVaultDialog = document.createElement('dialog');
+
+function unlockPrivateVaultFromEditor() {
+  const settings = privateVaultForm.closest('details');
+  const marker = document.createComment('private vault settings');
+  settings.before(marker);
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.textContent = '編集に戻る';
+  cancel.addEventListener('click', () => privateVaultDialog.close());
+  privateVaultDialog.setAttribute('aria-label', '非公開デッキのサーバー保存');
+  privateVaultDialog.replaceChildren(settings, cancel);
+  document.body.append(privateVaultDialog);
+  settings.open = true;
+  const input = document.getElementById('private-vault-passphrase');
+  privateVaultDialog.showModal();
+  input.focus();
+  return new Promise(resolve => {
+    privateVaultDialog.addEventListener('close', () => {
+      privateVaultForm.reset();
+      marker.replaceWith(settings);
+      privateVaultDialog.remove();
+      resolve(!!privateVault.key);
+    }, { once: true });
+  });
+}
+
+privateVaultDialog.addEventListener('cancel', event => {
+  if (privateVaultForm.querySelector('button').disabled) event.preventDefault();
+});
 
 async function privateVaultRequest(method, payload) {
   const session = getLoginSession();
@@ -355,6 +385,8 @@ privateVaultForm?.addEventListener('submit', async event => {
   input.value = '';
   confirmation.value = '';
   button.disabled = true;
+  const cancel = privateVaultDialog.querySelector(':scope > button');
+  if (cancel) cancel.disabled = true;
   privateVaultStatus.textContent = '確認中…';
   try {
     if (!globalThis.crypto?.subtle) throw new Error('このブラウザでは暗号化を利用できません。');
@@ -395,6 +427,7 @@ privateVaultForm?.addEventListener('submit', async event => {
       else if (JSON.stringify(byId.get(draft.id)) !== JSON.stringify(draft)) {
         const id = genId();
         byId.set(id, { ...draft, id, name: draft.name + '（この端末の下書き）' });
+        if (privateVaultDialog.open && currentDeckId === draft.id) currentDeckId = id;
       }
     }
     const privateDecks = [...byId.values()];
@@ -404,10 +437,12 @@ privateVaultForm?.addEventListener('submit', async event => {
     privateVaultForm.hidden = true;
     renderDeckListUI();
     void flushPrivateVault();
+    if (privateVaultDialog.open) privateVaultDialog.close();
   } catch (error) {
     privateVaultStatus.textContent = error.message;
   } finally {
     button.disabled = false;
+    if (cancel) cancel.disabled = false;
   }
 });
 
@@ -3590,15 +3625,12 @@ async function saveCard(mode) {
     if (!deck.filename) {
       const saveBtn = document.getElementById('btn-save-local');
       if (!privateVault.key) {
+        clearEditor(); renderCreatedList();
         if (!cached) {
-          clearEditor(); renderCreatedList();
           await showCmAlert({ title: '保存できませんでした', desc: '端末に保存できませんでした。サーバー保存には一覧でロック解除が必要です。' });
           return;
         }
-        showScreen('list');
-        privateVaultStatus?.closest('details')?.setAttribute('open', '');
-        await showCmAlert({ title: 'ロックを解除して保存してください', desc: 'サーバーには未保存です。変更はこの端末に一時保存しました。一覧でロックを解除すると、暗号化してサーバーへ保存されます。' });
-        return;
+        if (!await unlockPrivateVaultFromEditor()) return;
       }
       setBtnLoading(saveBtn, true, 'サーバーに保存中…');
       const ok = await flushPrivateVault();
