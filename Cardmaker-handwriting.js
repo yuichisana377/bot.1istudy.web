@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="6d207a513e";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="7ec524044a";/*@end*/// ============================================================
 //  Cardmaker-handwriting.js — 手書き解答パッド（漢字モード）
 //  ─────────────────────────────────────────────
 //  学習画面（screen-study）の自動採点で、解答入力欄の上に手書きキャンバスを出す。
@@ -104,14 +104,8 @@
       const pick = a => a.filter((_, i) => i % step === 0);
       cur = { xs: pick(cur.xs), ys: pick(cur.ys), ts: pick(cur.ts) };
     }
-    const lastX = cur.xs[cur.xs.length - 1];
     strokes.push(cur); cur = null;
     redraw();
-    // 表示の右端近くまで書き進めたら、続きが書けるよう少し右へスクロールする
-    const vis = lastX - scroller.scrollLeft;
-    if (vis > scroller.clientWidth * 0.7) {
-      scroller.scrollTo({ left: Math.min(lastX - scroller.clientWidth * 0.35, scroller.scrollWidth), behavior: 'smooth' });
-    }
     scheduleRecognize();
   }
 
