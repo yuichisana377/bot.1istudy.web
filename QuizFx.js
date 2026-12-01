@@ -123,13 +123,13 @@
     if (roomPart !== lastRoom) { lastRoom = roomPart; seen = {}; streak = 0; }
     var rec = seen[o.key];
     if (rec) return { first: false, streak: rec.streak };
-    streak = o.correct ? streak + 1 : 0;
+    streak = o.streak ?? (o.correct ? streak + 1 : 0);
     seen[o.key] = { streak: streak };
     try {
       if (o.correct) {
         if (streak >= 3) sfx('combo'); else sfx('correct');
         confetti(streak >= 3 ? 52 : 28, 60);
-        floatPoints(o.anchor, '+' + o.points);
+        if (o.points !== '') floatPoints(o.anchor, '+' + o.points);
       } else {
         sfx('wrong');
         if (!reduced && o.wrongBtn) { o.wrongBtn.classList.add('qz-shake'); }

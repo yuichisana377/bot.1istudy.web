@@ -1315,8 +1315,12 @@ function renderPlayScreen(room, opts) {
       const pointsText = room.your_points != null ? room.your_points : ''; // your_pointsが来なかった場合は点数を出さない
       feedbackEl.innerHTML = Icons.html('checkCircle', {size:15}) + (pointsText !== '' ? ` 正解！ +${pointsText}点` : ' 正解！');
       // ★ 演出（QuizFx.js）：紙吹雪・効果音・「+N」・連続正解。発表1回につき最初の描画でだけ出る
-      const fx = window.QzFx ? QzFx.onReveal({ key: roomCode + ':' + room.current_q, correct: true, points: pointsText, anchor: feedbackEl }) : null;
-      if (fx && fx.streak >= 3) feedbackEl.innerHTML += ` <b class="qzfx-combo${fx.first ? ' is-new' : ''}">${fx.streak}連続正解！</b>`;
+      const fx = window.QzFx ? QzFx.onReveal({ key: roomCode + ':' + room.current_q, correct: true, streak: room.your_streak, points: pointsText, anchor: feedbackEl }) : null;
+      const streak = room.your_streak ?? fx?.streak ?? 0;
+      if (streak >= 3) {
+        const bonus = room.your_streak_bonus ? `（ボーナス +${room.your_streak_bonus}点）` : '';
+        feedbackEl.innerHTML += ` <b class="qzfx-combo${fx?.first ? ' is-new' : ''}">${streak}連続正解！${bonus}</b>`;
+      }
     } else {
       feedbackEl.className = 'qz-answer-feedback ng';
       feedbackEl.innerHTML = Icons.html('wrong', {size:15}) + ' 不正解…';
