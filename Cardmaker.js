@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="a4ab67acf4";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="1578022713";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -241,11 +241,11 @@ migrateGuildScopedLocalKey('cardmaker_decks_v1', STORE_KEY);
 function readDeckCache() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; } }
 function loadDecks() {
   const cached = readDeckCache();
-  return privateVault.key ? [...privateVault.decks, ...cached.filter(d => d.filename)] : cached;
+  return privateVault.ready ? [...privateVault.decks, ...cached.filter(d => d.filename)] : cached;
 }
 
 const privateVault = {
-  key: null, decks: [], salt: '', revision: 0, desired: '[]', saved: '[]',
+  ready: false, remote: null, loading: null, migrateEncrypted: false, decks: [], revision: 0, desired: '[]', saved: '[]',
   pending: null, saving: null, conflict: false, legacy: [],
 };
 const privateVaultContext = new TextEncoder().encode(JSON.stringify(['CardMaker', 1, GUILD_ID, String(STUDENT.id)]));
@@ -253,34 +253,60 @@ const privateVaultForm = document.getElementById('private-vault-form');
 const privateVaultStatus = document.getElementById('private-vault-status');
 const privateVaultRetry = document.getElementById('private-vault-retry');
 const privateVaultDialog = document.createElement('dialog');
+privateVaultDialog.className = 'modal-overlay private-vault-dialog';
 
 function unlockPrivateVaultFromEditor() {
   const settings = privateVaultForm.closest('details');
   const marker = document.createComment('private vault settings');
   settings.before(marker);
+  const submit = privateVaultForm.querySelector('[type="submit"]');
+  const actions = document.createElement('div');
+  actions.className = 'modal-btns';
+  const sheet = document.createElement('div');
+  sheet.className = 'modal-sheet';
+  const handle = document.createElement('div');
+  handle.className = 'modal-handle';
+  handle.setAttribute('aria-hidden', 'true');
+  const title = document.createElement('h2');
+  title.className = 'modal-title';
+  title.id = 'private-vault-dialog-title';
+  title.textContent = settings.querySelector('summary').textContent;
   const cancel = document.createElement('button');
   cancel.type = 'button';
-  cancel.textContent = '編集に戻る';
+  cancel.className = 'btn btn-ghost private-vault-cancel';
+  cancel.textContent = 'キャンセル';
   cancel.addEventListener('click', () => privateVaultDialog.close());
-  privateVaultDialog.setAttribute('aria-label', '非公開デッキのサーバー保存');
-  privateVaultDialog.replaceChildren(settings, cancel);
+  submit.classList.add('btn', 'btn-blue');
+  const inputs = privateVaultForm.querySelectorAll('input');
+  inputs.forEach(input => input.classList.add('modal-input'));
+  actions.append(cancel, submit);
+  privateVaultForm.append(actions);
+  sheet.append(handle, title, settings);
+  privateVaultDialog.setAttribute('aria-labelledby', title.id);
+  privateVaultDialog.replaceChildren(sheet);
   document.body.append(privateVaultDialog);
   settings.open = true;
   const input = document.getElementById('private-vault-passphrase');
   privateVaultDialog.showModal();
+  privateVaultDialog.classList.add('open');
   input.focus();
   return new Promise(resolve => {
     privateVaultDialog.addEventListener('close', () => {
+      privateVaultDialog.classList.remove('open');
       privateVaultForm.reset();
+      submit.classList.remove('btn', 'btn-blue');
+      privateVaultForm.querySelector('p').before(submit);
+      actions.remove();
+      inputs.forEach(input => input.classList.remove('modal-input'));
       marker.replaceWith(settings);
       privateVaultDialog.remove();
-      resolve(!!privateVault.key);
+      resolve(!!privateVault.ready);
     }, { once: true });
   });
 }
 
 privateVaultDialog.addEventListener('cancel', event => {
-  if (privateVaultForm.querySelector('button').disabled) event.preventDefault();
+  if (privateVaultForm.querySelector('[type="submit"]').disabled) event.preventDefault();
 });
 
 async function privateVaultRequest(method, payload) {
@@ -311,24 +337,8 @@ async function derivePrivateVaultKey(passphrase, salt) {
   );
 }
 
-async function encryptPrivateVault(snapshot) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: privateVaultContext },
-    privateVault.key, new TextEncoder().encode(snapshot),
-  );
-  const bytes = new Uint8Array(iv.length + ciphertext.byteLength);
-  bytes.set(iv);
-  bytes.set(new Uint8Array(ciphertext), iv.length);
-  const chunks = [];
-  for (let i = 0; i < bytes.length; i += 8192) {
-    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
-  }
-  return btoa(chunks.join(''));
-}
-
 function flushPrivateVault() {
-  if (!privateVault.key || privateVault.conflict) return Promise.resolve(false);
+  if (!privateVault.ready || privateVault.conflict) return Promise.resolve(false);
   if (!privateVault.saving) {
     privateVault.saving = writePrivateVault().finally(() => { privateVault.saving = null; });
   }
@@ -339,18 +349,17 @@ async function writePrivateVault() {
   const vault = privateVault;
   privateVaultRetry.hidden = true;
   try {
-    while (vault.pending || vault.desired !== vault.saved || !vault.revision) {
-      privateVaultStatus.textContent = '非公開デッキを暗号化して保存中…';
+    while (vault.pending || vault.desired !== vault.saved || vault.migrateEncrypted) {
+      privateVaultStatus.textContent = '非公開デッキを保存中…';
       if (!vault.pending) {
         const snapshot = vault.desired;
-        const ciphertext = await encryptPrivateVault(snapshot);
-        if (ciphertext.length > 30 * 1024 * 1024) {
-          throw new Error('size');
-        }
-        vault.pending = { snapshot, payload: { revision: vault.revision, salt: vault.salt, ciphertext } };
+        if (new TextEncoder().encode(snapshot).length > 30 * 1024 * 1024) throw new Error('size');
+        vault.pending = { snapshot, payload: { revision: vault.revision, decks: JSON.parse(snapshot),
+          migrate_encrypted: vault.migrateEncrypted } };
       }
       const response = await privateVaultRequest('PUT', vault.pending.payload);
       vault.revision = response.revision;
+      vault.migrateEncrypted = false;
       vault.saved = vault.pending.snapshot;
       vault.pending = null;
     }
@@ -378,65 +387,30 @@ privateVaultRetry?.addEventListener('click', flushPrivateVault);
 privateVaultForm?.addEventListener('submit', async event => {
   event.preventDefault();
   const input = document.getElementById('private-vault-passphrase');
-  const confirmation = document.getElementById('private-vault-confirm');
-  const button = privateVaultForm.querySelector('button');
+  const button = privateVaultForm.querySelector('[type="submit"]');
   const passphrase = input.value;
-  const repeated = confirmation.value;
   input.value = '';
-  confirmation.value = '';
   button.disabled = true;
-  const cancel = privateVaultDialog.querySelector(':scope > button');
+  const cancel = privateVaultDialog.querySelector('.private-vault-cancel');
   if (cancel) cancel.disabled = true;
   privateVaultStatus.textContent = '確認中…';
   try {
     if (!globalThis.crypto?.subtle) throw new Error('このブラウザでは暗号化を利用できません。');
-    const remote = await privateVaultRequest('GET').catch(() => {
-      throw new Error('サーバーから非公開デッキを取得できませんでした。');
-    });
-    if (!remote.revision && Array.from(passphrase).length < 16) {
-      throw new Error('初回のパスフレーズは16文字以上にしてください。');
+    const remote = privateVault.remote;
+    if (!remote?.ciphertext) return;
+    const key = await derivePrivateVaultKey(passphrase, remote.salt);
+    let restored;
+    try {
+      const bytes = Uint8Array.from(atob(remote.ciphertext), c => c.charCodeAt(0));
+      const decrypted = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: privateVaultContext },
+        key, bytes.subarray(12),
+      );
+      restored = JSON.parse(new TextDecoder().decode(decrypted));
+    } catch {
+      throw new Error('以前のパスフレーズを確認してください。');
     }
-    if (!remote.revision && passphrase !== repeated) {
-      throw new Error('確認用のパスフレーズが一致しません。');
-    }
-    const salt = remote.salt || Array.from(crypto.getRandomValues(new Uint8Array(16)),
-      byte => byte.toString(16).padStart(2, '0')).join('');
-    const key = await derivePrivateVaultKey(passphrase, salt);
-    let saved = '[]';
-    if (remote.revision) {
-      try {
-        const bytes = Uint8Array.from(atob(remote.ciphertext), c => c.charCodeAt(0));
-        const decrypted = await crypto.subtle.decrypt(
-          { name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: privateVaultContext },
-          key, bytes.subarray(12),
-        );
-        saved = new TextDecoder().decode(decrypted);
-      } catch {
-        throw new Error('ロックを解除できませんでした。パスフレーズを確認してください。');
-      }
-    }
-    const restored = JSON.parse(saved);
-    if (!Array.isArray(restored) || restored.some(d => !d || typeof d.id !== 'string'
-      || d.filename || !Array.isArray(d.cards))) {
-      throw new Error('非公開デッキの保存形式を読み込めませんでした。');
-    }
-    const legacy = readDeckCache().filter(d => !d.filename);
-    const byId = new Map(restored.map(d => [d.id, d]));
-    for (const draft of legacy) {
-      if (!byId.has(draft.id)) byId.set(draft.id, draft);
-      else if (JSON.stringify(byId.get(draft.id)) !== JSON.stringify(draft)) {
-        const id = genId();
-        byId.set(id, { ...draft, id, name: draft.name + '（この端末の下書き）' });
-        if (privateVaultDialog.open && currentDeckId === draft.id) currentDeckId = id;
-      }
-    }
-    const privateDecks = [...byId.values()];
-    Object.assign(privateVault, { key, salt, saved, revision: remote.revision, legacy,
-      decks: privateDecks, desired: JSON.stringify(privateDecks) });
-    decks = loadDecks();
-    privateVaultForm.hidden = true;
-    renderDeckListUI();
-    void flushPrivateVault();
+    acceptPrivateDecks(remote, restored, true);
     if (privateVaultDialog.open) privateVaultDialog.close();
   } catch (error) {
     privateVaultStatus.textContent = error.message;
@@ -446,20 +420,67 @@ privateVaultForm?.addEventListener('submit', async event => {
   }
 });
 
+function acceptPrivateDecks(remote, restored, migrateEncrypted = false) {
+  if (!Array.isArray(restored) || restored.some(d => !d || typeof d.id !== 'string'
+    || d.filename || !Array.isArray(d.cards))) {
+    throw new Error('非公開デッキの保存形式を読み込めませんでした。');
+  }
+  const legacy = readDeckCache().filter(d => !d.filename);
+  const byId = new Map(restored.map(d => [d.id, d]));
+  for (const draft of legacy) {
+    if (!byId.has(draft.id)) byId.set(draft.id, draft);
+    else if (JSON.stringify(byId.get(draft.id)) !== JSON.stringify(draft)) {
+      const id = genId();
+      byId.set(id, { ...draft, id, name: draft.name + '（この端末の下書き）' });
+      if (privateVaultDialog.open && currentDeckId === draft.id) currentDeckId = id;
+    }
+  }
+  const privateDecks = [...byId.values()];
+  Object.assign(privateVault, { ready: true, saved: JSON.stringify(restored), revision: remote.revision, legacy, migrateEncrypted,
+    decks: privateDecks, desired: JSON.stringify(privateDecks) });
+  decks = loadDecks();
+  privateVaultForm.hidden = true;
+  if (document.querySelector('.screen.active')?.id === 'screen-list') renderDeckListUI();
+  if (migrateEncrypted) void flushPrivateVault();
+  else privateVaultStatus.textContent = legacy.length
+    ? 'この端末の下書きは、編集画面から保存するとサーバーに反映されます。'
+    : '非公開デッキを読み込みました';
+}
+
+function loadPrivateDecks() {
+  if (privateVault.ready || privateVault.remote?.ciphertext) return Promise.resolve();
+  if (!privateVault.loading) {
+    privateVault.loading = privateVaultRequest('GET').then(remote => {
+      privateVault.remote = remote;
+      if (remote.ciphertext) {
+        privateVaultForm.hidden = false;
+        privateVaultStatus.textContent = '以前の暗号化デッキがあります';
+        return;
+      }
+      acceptPrivateDecks(remote, remote.decks);
+    }).catch(() => {
+      privateVaultStatus.textContent = '非公開デッキを読み込めませんでした。もう一度お試しください。';
+    }).finally(() => { privateVault.loading = null; });
+  }
+  return privateVault.loading;
+}
+
 window.addEventListener('beforeunload', event => {
   const vault = privateVault;
-  if (vault.key && (!vault.revision || vault.pending || vault.desired !== vault.saved)) {
+  if (vault.ready && (vault.migrateEncrypted || vault.pending || vault.desired !== vault.saved)) {
     event.preventDefault();
     event.returnValue = '';
   }
 });
 
 async function requirePrivateVault() {
-  if (privateVault.key && !privateVault.conflict) return true;
+  await loadPrivateDecks();
+  if (privateVault.ready && !privateVault.conflict) return true;
+  if (privateVault.remote?.ciphertext && !privateVault.ready) return unlockPrivateVaultFromEditor();
   if (privateVaultStatus) privateVaultStatus.closest('details').open = true;
   await showCmAlert({
     title: '非公開デッキのサーバー保存',
-    desc: '一覧の「非公開デッキのサーバー保存」を開いて、設定またはロック解除をしてください。',
+    desc: privateVaultStatus.textContent,
   });
   return false;
 }
@@ -468,7 +489,7 @@ async function requirePrivateVault() {
 //   loadDecks() が「容量が溢れる前の古い一覧」を読み戻して、新しいデッキが出なくなっていた。
 //   公開済みデッキのカード本体はサーバーから取り直せるので、溢れたら本体を外して保存し直す。
 function saveDecks(d) {
-  if (privateVault.key) {
+  if (privateVault.ready) {
     privateVault.decks = d.filter(deck => !deck.filename);
     const snapshot = JSON.stringify(privateVault.decks);
     if (snapshot !== privateVault.desired) {
@@ -2921,7 +2942,7 @@ async function menuUnpublish() {
   if (!deck || !deck.filename) return;
   const ok = await showCmConfirm({
     title: '非公開に戻しますか？',
-    desc: `「${deck.name}」を公開一覧から削除し、暗号化して保存します。公開中に作られたコピーやGitHubの履歴には内容が残る場合があります。`,
+    desc: `「${deck.name}」を公開一覧から削除し、非公開領域に保存します。公開中に作られたコピーやGitHubの履歴には内容が残る場合があります。`,
     okLabel: '非公開に戻す', okStyle: 'danger',
   });
   if (!ok) return;
@@ -3624,13 +3645,13 @@ async function saveCard(mode) {
     const cached = saveDecks(decks);
     if (!deck.filename) {
       const saveBtn = document.getElementById('btn-save-local');
-      if (!privateVault.key) {
+      if (!privateVault.ready) {
         clearEditor(); renderCreatedList();
         if (!cached) {
-          await showCmAlert({ title: '保存できませんでした', desc: '端末に保存できませんでした。サーバー保存には一覧でロック解除が必要です。' });
+          await showCmAlert({ title: '保存できませんでした', desc: '変更を端末に保存できませんでした。ページを閉じずにもう一度お試しください。' });
           return;
         }
-        if (!await unlockPrivateVaultFromEditor()) return;
+        if (!await requirePrivateVault()) return;
       }
       setBtnLoading(saveBtn, true, 'サーバーに保存中…');
       const ok = await flushPrivateVault();
@@ -8426,3 +8447,5 @@ hideLoadingFallback();
   window.addEventListener('resize', apply);
   window.addEventListener('orientationchange', () => { apply(); setTimeout(apply, 300); });
 })();
+
+if (privateVaultForm) void loadPrivateDecks();
