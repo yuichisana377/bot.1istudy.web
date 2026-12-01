@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="1578022713";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="ded7c2b681";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -370,6 +370,7 @@ async function writePrivateVault() {
       vault.legacy = [];
     }
     privateVaultStatus.textContent = '非公開デッキをサーバーに保存済み';
+    privateVaultStatus.closest('details').hidden = true;
     return true;
   } catch (error) {
     privateVaultStatus.textContent = vault.conflict
@@ -378,7 +379,9 @@ async function writePrivateVault() {
         ? '非公開デッキの保存容量を超えました。画像などを減らしてください。'
         : '非公開デッキをサーバーに保存できませんでした。';
     privateVaultRetry.hidden = vault.conflict;
-    privateVaultStatus.closest('details').open = true;
+    const settings = privateVaultStatus.closest('details');
+    settings.hidden = false;
+    settings.open = true;
     return false;
   }
 }
@@ -442,9 +445,7 @@ function acceptPrivateDecks(remote, restored, migrateEncrypted = false) {
   privateVaultForm.hidden = true;
   if (document.querySelector('.screen.active')?.id === 'screen-list') renderDeckListUI();
   if (migrateEncrypted) void flushPrivateVault();
-  else privateVaultStatus.textContent = legacy.length
-    ? 'この端末の下書きは、編集画面から保存するとサーバーに反映されます。'
-    : '非公開デッキを読み込みました';
+  else privateVaultStatus.closest('details').hidden = true;
 }
 
 function loadPrivateDecks() {
@@ -453,6 +454,7 @@ function loadPrivateDecks() {
     privateVault.loading = privateVaultRequest('GET').then(remote => {
       privateVault.remote = remote;
       if (remote.ciphertext) {
+        privateVaultStatus.closest('details').hidden = false;
         privateVaultForm.hidden = false;
         privateVaultStatus.textContent = '以前の暗号化デッキがあります';
         return;
