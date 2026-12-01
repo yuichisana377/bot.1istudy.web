@@ -987,17 +987,26 @@ function renderIntro(room) {
   document.getElementById('in-qnum').textContent = `第${room.current_q + 1}問`;
   document.getElementById('in-total').textContent = `全${room.total_questions}問`;
   // ★ 追加：ホストの詳細設定「ボーナス問題」対象なら予告バッジを出す
-  document.getElementById('in-bonus-badge').style.display = room.is_bonus ? '' : 'none';
+  renderQuizSpecialBadge('in-bonus-badge', room);
   // ★ ボーナス問題は専用の派手な演出（金色の背景・大きな「×2」・紙吹雪）。通常問題は線が走る演出。
   const scr = document.getElementById('screen-intro');
-  scr.classList.toggle('is-bonus', !!room.is_bonus);
+  const doublePoints = room.is_bonus && !room.is_challenge;
+  scr.classList.toggle('is-bonus', !!doublePoints);
   const bx = document.getElementById('in-bonus-x2');
-  if (bx) bx.style.display = room.is_bonus ? '' : 'none';
+  if (bx) bx.style.display = doublePoints ? '' : 'none';
   const ikey = roomCode + ':' + room.current_q;
-  if (room.is_bonus && window.QzFx && window.__introFxFor !== ikey) {
+  if ((doublePoints || room.is_challenge) && window.QzFx && window.__introFxFor !== ikey) {
     window.__introFxFor = ikey;
     QzFx.sfx('bonus');
   }
+}
+
+function renderQuizSpecialBadge(id, question) {
+  const badge = document.getElementById(id);
+  badge.style.display = question.is_challenge || question.is_bonus ? '' : 'none';
+  badge.textContent = question.is_challenge
+    ? 'チャレンジ問題！ 正解で150点＋首位との差に応じた加点'
+    : 'ボーナス問題！得点2倍';
 }
 
 // ★ 追加：クイズの概要（対象デッキ・制限時間・ボーナス・漢字書き取り）を待機画面に出す
@@ -1210,7 +1219,7 @@ function renderPlayScreen(room, opts) {
   document.getElementById(questionId).textContent = room.question.question;
   document.getElementById(answeredCountId).textContent = `${room.answered_count} / ${room.total_players} 人が回答`;
   // ★ 追加：ホストの詳細設定「ボーナス問題」対象なら得点2倍のバッジを出す
-  if (bonusBadgeId) document.getElementById(bonusBadgeId).style.display = room.question.is_bonus ? '' : 'none';
+  if (bonusBadgeId) renderQuizSpecialBadge(bonusBadgeId, room.question);
 
   const revealed = room.state === 'reveal';
   const yourAnswer = room.your_answer;
@@ -1314,6 +1323,7 @@ function renderPlayScreen(room, opts) {
       //   点数（room.your_points）をそのまま表示する。
       const pointsText = room.your_points != null ? room.your_points : ''; // your_pointsが来なかった場合は点数を出さない
       feedbackEl.innerHTML = Icons.html('checkCircle', {size:15}) + (pointsText !== '' ? ` 正解！ +${pointsText}点` : ' 正解！');
+      if (room.your_challenge_bonus) feedbackEl.append(`（逆転ボーナス +${room.your_challenge_bonus}点）`);
       // ★ 演出（QuizFx.js）：紙吹雪・効果音・「+N」・連続正解。発表1回につき最初の描画でだけ出る
       const fx = window.QzFx ? QzFx.onReveal({ key: roomCode + ':' + room.current_q, correct: true, streak: room.your_streak, points: pointsText, anchor: feedbackEl }) : null;
       const streak = room.your_streak ?? fx?.streak ?? 0;
