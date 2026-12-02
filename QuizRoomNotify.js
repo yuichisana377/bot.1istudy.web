@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["QuizRoomNotify.js"]="0536ac7721";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["QuizRoomNotify.js"]="206a30eba6";/*@end*/// ============================================================
 //  QuizRoomNotify.js — 「みんなでクイズ」の開催中ルーム通知
 //  ─────────────────────────────
 //  ページを開いた時点で、参加できるクイズ部屋（待機中＝lobby、または
@@ -14,9 +14,7 @@
 //    組み立てる（innerHTMLでのHTML文字列組み立ては禁止）。アイコン部分
 //    （Icons.js、開発者固定のSVGのみ）だけはinnerHTMLで問題ない。
 //
-//  「閉じる（×）」を押した部屋は、その部屋が一覧から消える（終了・
-//  ガベージコレクト）までlocalStorageに記憶して再表示しない
-//  （ユーザーの明示的な選択：ページ遷移のたびに毎回出るとうるさいため）。
+//  Store room codes when the notification appears so navigation does not replay it.
 //
 //  ★ 追加：ページを開いた瞬間だけでなく、「クイズ部屋が作られた瞬間」にも
 //    通知するため、他ページ（Cardmaker.js等）と同じ仕組み（/api/events、
@@ -29,7 +27,10 @@
 // ============================================================
 (function () {
   const QRN_API_BASE = "https://chiro-ubuntuserver.tail1130ba.ts.net/";
-  const QRN_DISMISS_KEY = 'qrn_dismissed_codes';
+  const seenByGuild = new Map();
+  let activeToast = null;
+  let requestId = 0;
+  let lastAppliedRequest = 0;
 
   function qrnGetSession() {
     try { return JSON.parse(localStorage.getItem('sl_session')); } catch (e) { return null; }
@@ -42,27 +43,30 @@
     } catch (e) { return null; }
   }
 
-  function qrnLoadDismissed() {
-    try { return JSON.parse(localStorage.getItem(QRN_DISMISS_KEY)) || {}; } catch (e) { return {}; }
+  function qrnLoadSeen(guildId) {
+    const seen = new Set(seenByGuild.get(guildId));
+    try {
+      const stored = JSON.parse(localStorage.getItem('qrn_seen_codes:' + guildId));
+      if (Array.isArray(stored)) stored.forEach(code => seen.add(code));
+      if (stored === null) {
+        const dismissed = JSON.parse(localStorage.getItem('qrn_dismissed_codes')) || {};
+        Object.keys(dismissed).filter(code => dismissed[code] === true).forEach(code => seen.add(code));
+      }
+    } catch (e) { /* Use the in-memory history when storage is unavailable. */ }
+    return seen;
   }
 
-  function qrnSaveDismissed(obj) {
-    try { localStorage.setItem(QRN_DISMISS_KEY, JSON.stringify(obj)); } catch (e) { /* 保存できなくても致命的ではない */ }
+  function qrnSaveSeen(guildId, seen) {
+    seenByGuild.set(guildId, seen);
+    try {
+      localStorage.setItem('qrn_seen_codes:' + guildId, JSON.stringify([...seen]));
+    } catch (e) { /* Keep the in-memory history. */ }
   }
 
   function qrnIsJoinable(room) {
     // ★ Quiz.jsのloadRoomList()と同じ判定：lobby中は誰でも、それ以外は
     //   ホストが途中参加(allow_late_join)を許可している場合のみ参加できる。
     return room.state === 'lobby' || !!room.allow_late_join;
-  }
-
-  // ★ SSE経由でひっきりなしに再チェックが走る（クイズと無関係な合図でも
-  //   毎回qrnCheck()し直すため）中で、内容が変わっていないのに毎回
-  //   通知を作り直すとチラつく。表示中の部屋の組み合わせが前回と同じなら
-  //   再描画をスキップするための署名。
-  let qrnLastSignature = null;
-  function qrnSignature(rooms) {
-    return rooms.map(r => `${r.code}:${r.state}:${r.current_q}`).sort().join('|');
   }
 
   function qrnBuildMessage(rooms) {
@@ -75,11 +79,8 @@
     return `現在${rooms.length}件のクイズ部屋が参加受付中です`;
   }
 
-  function qrnShowToast(rooms) {
-    // ★ 既に表示中の通知があれば作り直す（SSE経由の再チェックで部屋数・
-    //   状態が変わっていても、古い表示のまま放置しないようにするため）。
-    const existing = document.getElementById('qrn-toast');
-    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  function qrnShowToast(guildId, rooms) {
+    document.getElementById('qrn-toast')?.remove();
 
     const box = document.createElement('div');
     box.className = 'qrn-toast';
@@ -132,17 +133,16 @@
     box.appendChild(row);
     document.body.appendChild(box);
 
+    activeToast = { guildId, box, body, codes: new Set(rooms.map(room => room.code)) };
     closeBtn.addEventListener('click', () => {
-      const dismissed = qrnLoadDismissed();
-      rooms.forEach(r => { dismissed[r.code] = true; });
-      qrnSaveDismissed(dismissed);
+      if (activeToast?.box === box) activeToast = null;
       box.classList.remove('qrn-show');
       setTimeout(() => { if (box.parentNode) box.parentNode.removeChild(box); }, 300);
     });
 
     // ★ appendした直後にクラスを付けるとtransitionが効かないことがあるため、
     //   1フレーム待ってからスライドインさせる。
-    requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('qrn-show')));
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (activeToast?.box === box) box.classList.add('qrn-show'); }));
   }
 
   async function qrnCheck() {
@@ -150,6 +150,7 @@
     const guildId = qrnGetGuildId();
     if (!session || !session.session_token || !guildId) return; // 未ログイン・サーバー未設定なら何もしない
 
+    const currentRequest = ++requestId;
     let data;
     try {
       const res = await fetch(`${QRN_API_BASE}quiz_list_rooms?guild_id=${guildId}`, {
@@ -160,33 +161,33 @@
     } catch (e) {
       return; // 静かに諦める。次に開いたページでまた確認される。
     }
-    if (!data || !data.ok) return; // 制限付きアカウント（guild_membership_required）等も含め、失敗時は黙って何もしない
+    if (!data?.ok || currentRequest < lastAppliedRequest ||
+        guildId !== qrnGetGuildId() || session.session_token !== qrnGetSession()?.session_token) return;
+    lastAppliedRequest = currentRequest;
 
     const rooms = data.rooms || [];
+    const seen = qrnLoadSeen(guildId);
+    const liveCodes = new Set(rooms.map(room => room.code));
+    const joinable = rooms.filter(qrnIsJoinable);
+    const unseen = joinable.filter(room => !seen.has(room.code));
+    const updatedSeen = new Set([...seen].filter(code => liveCodes.has(code)));
+    unseen.forEach(room => updatedSeen.add(room.code));
+    if (seen.size || unseen.length) qrnSaveSeen(guildId, updatedSeen);
 
-    // ★ 閉じた（×を押した）部屋の記憶は、その部屋が一覧から消えた
-    //   （終了／サーバー側のガベージコレクト）時点で忘れる。
-    const dismissed = qrnLoadDismissed();
-    const liveCodes = new Set(rooms.map(r => r.code));
-    let dismissedChanged = false;
-    Object.keys(dismissed).forEach(code => {
-      if (!liveCodes.has(code)) { delete dismissed[code]; dismissedChanged = true; }
-    });
-    if (dismissedChanged) qrnSaveDismissed(dismissed);
-
-    const target = rooms.filter(r => qrnIsJoinable(r) && !dismissed[r.code]);
-    if (!target.length) {
-      qrnLastSignature = null;
-      // ★ SSE経由の再チェックで「表示していた部屋が終了した」等の場合、
-      //   古い通知を出しっぱなしにしない。
-      const existing = document.getElementById('qrn-toast');
-      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-      return;
+    if (unseen.length) {
+      qrnShowToast(guildId, unseen);
+    } else if (activeToast) {
+      const stillJoinable = activeToast.guildId === guildId
+        ? joinable.filter(room => activeToast.codes.has(room.code))
+        : [];
+      if (stillJoinable.length) {
+        const message = qrnBuildMessage(stillJoinable);
+        if (activeToast.body.textContent !== message) activeToast.body.textContent = message;
+      } else {
+        activeToast.box.remove();
+        activeToast = null;
+      }
     }
-    const sig = qrnSignature(target);
-    if (sig === qrnLastSignature && document.getElementById('qrn-toast')) return; // 内容に変化なし。作り直さない。
-    qrnLastSignature = sig;
-    qrnShowToast(target);
   }
 
   // ★ 他ページ（Cardmaker.js等）のstartRealtimeUpdates()と同じ方式：

@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="0536ac7721";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="206a30eba6";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -159,6 +159,41 @@ function renderDrawerAccount() {
     if (await unlockPrivateVaultFromEditor()) await reportPrivateRetry();
   });
   menu.appendChild(migratePrivate);
+
+  // ★ 追加：パスフレーズを忘れた場合に、以前の暗号化デッキを破棄して非公開デッキを使えるようにする
+  const discardPrivate = document.createElement('button');
+  discardPrivate.type = 'button';
+  discardPrivate.id = 'private-vault-discard';
+  discardPrivate.className = 'drawer-account-menu-item';
+  discardPrivate.style.display = migratePrivate.style.display;
+  discardPrivate.textContent = '以前の暗号化デッキを破棄';
+  discardPrivate.addEventListener('click', async () => {
+    closeDrawer();
+    const ok = await showCmConfirm({
+      title: '以前の暗号化デッキを破棄しますか？',
+      desc: 'パスフレーズで保護されていた以前の非公開デッキは、二度と復元できなくなります。',
+      okLabel: '破棄する', okStyle: 'danger',
+    });
+    if (!ok || !privateVault.remote?.ciphertext) return;
+    try {
+      // 別タブ・別端末で既に移行/破棄されていることがあるため、最新の状態を取り直してから破棄する
+      privateVault.remote = null; privateVault.loading = null; privateVault.conflict = false;
+      await loadPrivateDecks();
+      if (!privateVault.ready && !privateVault.remote) {
+        await showCmAlert({ title: '読み込めませんでした', desc: '通信状態を確認して、もう一度お試しください。' });
+        return;
+      }
+      if (!privateVault.remote?.ciphertext) { discardPrivate.style.display = 'none'; return; }
+      await privateVaultRequest('PUT', { revision: privateVault.remote.revision, decks: [], migrate_encrypted: true });
+      privateVault.remote = null; privateVault.loading = null;
+      await loadPrivateDecks();
+      discardPrivate.style.display = 'none';
+    } catch (e) {
+      privateVault.conflict = false;
+      await showCmAlert({ title: '破棄できませんでした', desc: 'もう一度お試しください。' });
+    }
+  });
+  menu.appendChild(discardPrivate);
 
   const retryPrivate = document.createElement('button');
   retryPrivate.type = 'button';
@@ -438,6 +473,7 @@ function acceptPrivateDecks(remote, restored, migrateEncrypted = false) {
     decks: privateDecks, desired: JSON.stringify(privateDecks) });
   decks = loadDecks();
   if (privateVaultMigrate) privateVaultMigrate.style.display = 'none';
+  { const _dp = document.getElementById('private-vault-discard'); if (_dp) _dp.style.display = 'none'; }
   if (document.querySelector('.screen.active')?.id === 'screen-list') renderDeckListUI();
   if (migrateEncrypted) void flushPrivateVault();
 }
@@ -449,12 +485,14 @@ function loadPrivateDecks() {
       privateVault.remote = remote;
       if (remote.ciphertext) {
         if (privateVaultMigrate) privateVaultMigrate.style.display = '';
+        const _dp = document.getElementById('private-vault-discard'); if (_dp) _dp.style.display = '';
         privateVaultStatus.textContent = '以前の暗号化デッキがあります';
         return;
       }
       acceptPrivateDecks(remote, remote.decks);
     }).catch(() => {
       privateVaultStatus.textContent = '非公開デッキを読み込めませんでした。もう一度お試しください。';
+      showBanner(privateVaultStatus.textContent, '#fffbeb', '#92400e', Icons.html('warning', {size:15}));
     }).finally(() => { privateVault.loading = null; });
   }
   return privateVault.loading;
@@ -2902,13 +2940,13 @@ function buildDeckCsvText(deck) {
       lines.push(row.map(csvField).join(','));
     }
   } else if (choiceMode || hasChoice) {
-    lines.push(['問題', '選択肢1', '選択肢2', '選択肢3', '選択肢4', '選択肢5', '正解'].join(','));
+    lines.push(['問題', '選択肢1', '選択肢2', '選択肢3', '選択肢4', '選択肢5', '正解', '解説'].join(','));
     for (const c of deck.cards) {
       const choices = c.choices || [];
       const row = [c.question || ''];
       for (let i = 0; i < 5; i++) row.push(choices[i] != null ? choices[i] : '');
       const correct = [...(c.correct_indices || [])].sort((a, b) => a - b);
-      row.push(correct.map(i => i + 1).join(','));
+      row.push(correct.map(i => i + 1).join(','), c.explanation || '');
       lines.push(row.map(csvField).join(','));
     }
   } else {
@@ -2948,20 +2986,35 @@ async function menuUnpublish() {
     await showCmAlert({ title: '非公開に戻せませんでした', desc: 'カードを読み込めませんでした。時間を置いてもう一度お試しください。' });
     return;
   }
+  // ★ 追加：先に非公開領域へ保存し、サーバーへの保存成功を確認してから公開側を消す
+  //   （保存に失敗したまま公開側を消すとデッキが失われるため）
+  const prevState = { filename: deck.filename, count: deck.count, published_by: deck.published_by, incomplete: deck.incomplete, planPublish: deck.planPublish, notYetPublished: deck.notYetPublished };
+  const revertState = () => { Object.assign(deck, prevState); saveDecks(decks); renderDeckListUI(); };
+  deck.filename = null;
+  saveDecks(decks);
+  if (!await flushPrivateVault()) {
+    revertState();
+    await showCmAlert({ title: '非公開に戻せませんでした', desc: '非公開領域への保存に失敗したため、公開側は消していません。' + privateVaultStatus.textContent });
+    return;
+  }
+  // ★ 注意：ここでdeck.filenameを戻さない（非公開側の写しと同じオブジェクトのため。戻すと写しが消える／二重になる）
+  let deleteDefinitelyFailed = false; // サーバーが「削除していない」と明確に答えた場合だけtrue
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     const res = await fetch(`${API_BASE}delete_cards`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guild_id: GUILD_ID, session_token: getLoginSession()?.session_token, filename: deck.filename, nickname: getLoginSession()?.nickname }), signal: controller.signal,
+      body: JSON.stringify({ guild_id: GUILD_ID, session_token: getLoginSession()?.session_token, filename: prevState.filename, nickname: getLoginSession()?.nickname }), signal: controller.signal,
     });
     clearTimeout(timer);
     const data = await res.json();
-    if (!data.ok) {
+    if (!data.ok && data.error !== 'ファイルが見つかりません') { // 既に無いなら削除済みと同じ扱い
+      deleteDefinitelyFailed = true;
       // ★ 追加：作成者本人以外は直接削除できない（サーバー側の作成者確認機能）。
       //   ローカルからは何も消さず、代わりに作成者への削除依頼フォームを開く。
       if (data.error === 'creator_approval_required') {
-        openRequestDeleteModal('deck', deck.filename, deck.name, data.owner_nickname);
+        revertState();
+        openRequestDeleteModal('deck', prevState.filename, deck.name, data.owner_nickname);
         return;
       }
       throw new Error(data.error || '削除失敗');
@@ -2973,7 +3026,17 @@ async function menuUnpublish() {
     saveDecks(decks); renderDeckListUI();
     showBanner('非公開に戻しました', '#f1f5f9', '#334155', Icons.cmHtml('unpublish', {size:15}));
   } catch(e) {
-    await showCmAlert({ title: 'GitHubからの削除に失敗しました', desc: e.message });
+    if (deleteDefinitelyFailed) {
+      revertState();
+      await showCmAlert({ title: 'GitHubからの削除に失敗しました', desc: e.message });
+    } else {
+      // 通信切れなどで、サーバー側で削除されたか分からない。非公開側の写しは消さず（デッキを失わないため）、
+      // 公開側がまだ残っていれば一覧の更新後に確認して削除してもらう。
+      deck.count = undefined; deck.published_by = null; deck.incomplete = false;
+      deck.planPublish = false; deck.notYetPublished = true;
+      saveDecks(decks); renderDeckListUI();
+      await showCmAlert({ title: '公開側の削除結果を確認できませんでした', desc: '非公開側には保存済みです。一覧を更新して、公開側に同じデッキが残っていないか確認してください。' });
+    }
   }
 }
 
@@ -3461,7 +3524,6 @@ function applyCardFormType(type) {
   document.getElementById('qa-csv-block').style.display         = t === 'choice' ? 'none' : '';
   document.getElementById('qa-choice-csv-block').style.display  = t === 'choice' ? '' : 'none';
   document.getElementById('qa-answer-block').style.display      = t === 'normal' ? '' : 'none';
-  document.getElementById('qa-explanation-block').style.display = t === 'choice' ? 'none' : '';
   document.getElementById('qa-choices-block').style.display     = t === 'choice' ? '' : 'none';
   document.getElementById('qa-order-block').style.display       = t === 'order' ? '' : 'none';
   // まだ一度も描画していない入力欄だけ用意する（書きかけの内容は消さない）
@@ -3509,7 +3571,8 @@ async function handleChoiceCsvImport(event) {
 async function addChoiceCardFromForm(deck, q) {
   const { choices: rawChoices, correct } = readChoiceEditorState('ta-choice');
   const choices = rawChoices.map(c => c.trim());
-  const anyInput = !!q || choices.some(c => c);
+  const explanation = document.getElementById('ta-e').value.trim();
+  const anyInput = !!q || choices.some(c => c) || !!explanation || imgBuf.e.length > 0;
   if (!anyInput) return 'skip';
 
   if (!q) { shake('ta-q'); return 'invalid'; }
@@ -3529,9 +3592,10 @@ async function addChoiceCardFromForm(deck, q) {
   // ★ answer は正解の選択肢文言をまとめたもの。単語検索・一覧表示など
   //   「answerは文字列である」という前提の既存コードをそのまま動かすため。
   const answerText = correct.map(i => choices[i]).join(' / ');
-  if (await warnIfDuplicateOrSameCard(deck, q, answerText, '', -1, 'choice')) return 'invalid';
+  if (await warnIfBugChars(explanation, 'ta-e')) return 'invalid';
+  if (await warnIfDuplicateOrSameCard(deck, q, answerText, explanation, -1, 'choice')) return 'invalid';
 
-  const card = { id: genId(), question: q, answer: '', explanation: '', imgs_q: [...imgBuf.q], imgs_a: [], imgs_e: [] };
+  const card = { id: genId(), question: q, answer: '', explanation, imgs_q: [...imgBuf.q], imgs_a: [], imgs_e: [...imgBuf.e] };
   applyCardTypeFields(card, 'choice', { choices, correct });
   deck.cards.push(card);
   saveDecks(decks);
@@ -4566,7 +4630,7 @@ function openCardEditModalCommon(deckId, c, context) {
   //   他の種別の欄には、元の値があればそれを、無ければ空欄を入れておく。
   const t = editingOrigType;
   document.getElementById('modal-edit-a').value = t === 'normal' ? mathToPlainText(c.answer) : '';
-  document.getElementById('modal-edit-e').value = t === 'choice' ? '' : mathToPlainText(c.explanation || '');
+  document.getElementById('modal-edit-e').value = mathToPlainText(c.explanation || '');
   ['modal-edit-a','modal-edit-e'].forEach(id => {
     const el = document.getElementById(id);
     autoResize(el);
@@ -4607,7 +4671,6 @@ function applyModalEditType(type) {
   document.getElementById('modal-edit-answer-block').style.display      = t === 'normal' ? '' : 'none';
   document.getElementById('modal-edit-choices-block').style.display     = t === 'choice' ? '' : 'none';
   document.getElementById('modal-edit-order-block').style.display       = t === 'order' ? '' : 'none';
-  document.getElementById('modal-edit-explanation-block').style.display = t === 'choice' ? 'none' : '';
 }
 
 function showCardEditError(errBar, msg) {
@@ -4647,7 +4710,8 @@ async function saveCardEdit() {
   if (idx === -1) { closeModal('modal-card-edit'); return; }
 
   // ── 種別ごとの入力チェックと、書き戻す内容の組み立て ──
-  let typeData, explanation = '';
+  let typeData;
+  const explanation = document.getElementById('modal-edit-e').value.trim();
   if (type === 'choice') {
     const { choices: rawChoices, correct } = readChoiceEditorState('modal-edit-choice');
     const choices = rawChoices.map(c => c.trim());
@@ -4661,10 +4725,10 @@ async function saveCardEdit() {
     for (let i = 0; i < choices.length; i++) {
       if (await warnIfBugChars(choices[i], `modal-edit-choice-choice-${i}`)) return;
     }
+    if (await warnIfBugChars(explanation, 'modal-edit-e')) return;
     typeData = { choices, correct };
   } else if (type === 'order') {
     const { items, distractors, style } = readOrderEditorTrimmed('modal-edit-order');
-    explanation = document.getElementById('modal-edit-e').value.trim();
     if (!q) { showCardEditError(errBar, '問題文は必須です'); return; }
     const err = orderFieldsError(items, distractors, style);
     if (err) { showCardEditError(errBar, err); return; }
@@ -4680,7 +4744,6 @@ async function saveCardEdit() {
     typeData = { items, distractors, style };
   } else {
     const a = document.getElementById('modal-edit-a').value.trim();
-    explanation = document.getElementById('modal-edit-e').value.trim();
     if (!q || !a) { showCardEditError(errBar, '問題文と解答は必須です'); return; }
     if (await warnIfBugChars(q, 'modal-edit-q')) return;
     if (await warnIfBugChars(a, 'modal-edit-a')) return;
@@ -4693,10 +4756,10 @@ async function saveCardEdit() {
   const card = deck.cards[idx];
   card.question    = q;
   card.explanation = explanation;
-  // ★ 画像もモーダルバッファから書き戻す（選択式は解答・解説の画像を、並び替えは解答の画像を使わない）
+  // 解答の画像は通常カードで使い、解説の画像は全種別で使う。
   card.imgs_q = [...editImgBuf.q];
   card.imgs_a = type === 'normal' ? [...editImgBuf.a] : [];
-  card.imgs_e = type === 'choice' ? [] : [...editImgBuf.e];
+  card.imgs_e = [...editImgBuf.e];
   applyCardTypeFields(card, type, typeData);
 
   syncEditedCardToStudy(deck, card);
@@ -4743,13 +4806,15 @@ function refreshStudyCardDisplay(c) {
   renderImgList(document.getElementById('study-q-imgs'), qImgs);
   setMathText(document.getElementById('study-a-text'), aText);
   renderImgList(document.getElementById('study-a-imgs'), aImgs);
-  const explWrap = document.getElementById('study-expl-wrap');
-  if (c.explanation) {
-    setMathText(document.getElementById('study-e-text'), c.explanation);
-    explWrap.style.display = '';
-  } else {
-    explWrap.style.display = 'none';
-  }
+  renderStudyExplanation(c);
+}
+
+function renderStudyExplanation(card) {
+  const text = card.explanation || '';
+  const images = card.imgs_e || [];
+  setMathText(document.getElementById('study-e-text'), text);
+  renderImgList(document.getElementById('study-e-imgs'), images);
+  document.getElementById('study-expl-wrap').style.display = text || images.length ? '' : 'none';
 }
 
 // ── デッキ名変更 ──────────────────────
@@ -6816,9 +6881,7 @@ function renderStudyCard() {
 
   setMathText(document.getElementById('study-a-text'), aText);
   renderImgList(document.getElementById('study-a-imgs'), aImgs);
-  const explWrap = document.getElementById('study-expl-wrap');
-  if (c.explanation) { setMathText(document.getElementById('study-e-text'), c.explanation); explWrap.style.display = ''; }
-  else { explWrap.style.display = 'none'; }
+  renderStudyExplanation(c);
   const pct = studyCards.length > 1 ? (studyIdx/(studyCards.length-1))*100 : 100;
   document.getElementById('study-prog-fill').style.width  = pct + '%';
   document.getElementById('study-prog-label').textContent = `${studyIdx+1} / ${studyCards.length}`;
@@ -7301,7 +7364,16 @@ imgInput.addEventListener('change', async () => {
   const context = imgContext; // ★ 追加：どちらの画面から呼ばれたかを確定させておく
   imgInput.value = '';
   try {
-    const dataUrl = await compressImageFile(file);
+    let dataUrl = await compressImageFile(file);
+    // ★ 追加：追加前に切り抜き・印付けができるエディタを開く（キャンセルなら追加しない）。
+    //   エディタのチャンクが読めない場合は、編集せずそのまま追加する。
+    let editorReady = true;
+    try { await loadChunkWithFeedback('imgedit', '/Cardmaker-imgedit.js'); } catch (e) { editorReady = false; }
+    if (editorReady && window.cmEditImage) {
+      const edited = await window.cmEditImage(dataUrl);
+      if (!edited) return;
+      dataUrl = edited;
+    }
     if (context === 'modal') {
       editImgBuf[target].push(dataUrl);
       renderModalImgStrip(target);
@@ -7591,6 +7663,7 @@ async function loadChunksInBackground() {
     ['csvimport', '/Cardmaker-csvimport.js'],
     ['cardreorder', '/Cardmaker-cardreorder.js'],
     ['handwriting', '/Cardmaker-handwriting.js'],
+    ['imgedit', '/Cardmaker-imgedit.js'],
   ];
   for (const [name, src] of chunks) {
     try { await loadChunk(name, src); } catch (e) { console.warn('[cardmaker]', e); }

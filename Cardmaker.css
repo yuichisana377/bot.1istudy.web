@@ -1197,3 +1197,28 @@ html, body {
 .study-nav .cm-comments-composer .btn { flex: 0 0 auto; padding: 8px 16px; border-radius: 999px; }
 @keyframes cmCommentIn { from { transform: translateX(14px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cm-comment { animation: none; } }
+
+/* ── 画像追加時の編集（切り抜き・印付け）Cardmaker-imgedit.js ── */
+.ie-overlay {
+  position: fixed; inset: 0; z-index: 520; background: #0b0f17; color: #fff;
+  display: flex; flex-direction: column; height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.ie-bar { display: flex; gap: .5rem; padding: .6rem .75rem; align-items: center; }
+.ie-bar .btn { width: auto; margin-top: 0; }
+.ie-bar .btn:nth-child(2) { margin-right: auto; margin-left: auto; }
+.ie-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; }
+.ie-canvas { display: block; touch-action: none; cursor: crosshair; background: #fff; border-radius: 2px; }
+.ie-foot { padding: .6rem .75rem calc(.7rem + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: .55rem; }
+.ie-tools { display: flex; gap: .4rem; }
+.ie-tool {
+  flex: 1; padding: 9px 4px; font-size: 13px; font-weight: 600; border-radius: 2px; cursor: pointer;
+  background: rgba(255,255,255,.1); color: #fff; border: 1.5px solid transparent; font-family: inherit;
+}
+.ie-tool.on { background: var(--accent, #2563eb); border-color: #fff; }
+.ie-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 36px; }
+.ie-colors { display: flex; gap: .6rem; }
+.ie-color { width: 32px; height: 32px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; }
+.ie-color.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+.ie-reset { flex: 0 0 auto; padding: 8px 12px; }

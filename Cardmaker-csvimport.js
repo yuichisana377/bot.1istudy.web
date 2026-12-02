@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-csvimport.js"]="0536ac7721";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-csvimport.js"]="206a30eba6";/*@end*/// ============================================================
 //  Cardmaker-csvimport.js — CardMaker「CSV一括読み込み」機能（遅延読み込みチャンク）
 //  ─────────────────────────────────────────────
 //  ★ Cardmaker.js から分離。デッキ一覧・編集画面の初期表示には不要な
@@ -158,14 +158,15 @@ const CHOICE_CSV_HEADER_ALIASES = {
   question: ['question', '問題', '問題文', 'q'],
   correct:  ['correct', '正解', 'answer', '答え'],
 };
-// 見出し行から「問題」「正解」列と、「選択肢1」〜「選択肢5」（choice1〜5 / a〜e も可）の列を検出する
+// 見出し行から「問題」「正解」「解説」列と、「選択肢1」〜「選択肢5」の列を検出する
 function detectChoiceCsvColumns(headerRow) {
   const norm = headerRow.map(h => (h || '').trim().toLowerCase());
-  let qIdx = -1, correctIdx = -1;
+  let qIdx = -1, correctIdx = -1, explanationIdx = -1;
   const choiceCols = []; // [{ col, num }]
   norm.forEach((h, i) => {
     if (qIdx === -1 && CHOICE_CSV_HEADER_ALIASES.question.includes(h)) { qIdx = i; return; }
     if (correctIdx === -1 && CHOICE_CSV_HEADER_ALIASES.correct.includes(h)) { correctIdx = i; return; }
+    if (explanationIdx === -1 && h !== 'e' && CSV_HEADER_ALIASES.explanation.includes(h)) { explanationIdx = i; return; }
     const m = h.match(/^(?:選択肢|choice)\s*([1-5])$/) || h.match(/^([a-e])$/);
     if (m) {
       const num = /^[a-e]$/.test(m[1]) ? 'abcde'.indexOf(m[1]) + 1 : Number(m[1]);
@@ -174,7 +175,7 @@ function detectChoiceCsvColumns(headerRow) {
   });
   choiceCols.sort((a, b) => a.num - b.num);
   const isHeader = qIdx !== -1 && correctIdx !== -1 && choiceCols.length >= CHOICE_MIN;
-  return { isHeader, qIdx, correctIdx, choiceCols };
+  return { isHeader, qIdx, correctIdx, explanationIdx, choiceCols };
 }
 
 async function handleChoiceCsvImport(event) {
@@ -204,11 +205,11 @@ async function handleChoiceCsvImport(event) {
   const unifiedCols = detectUnifiedCsvColumns(rows[0]);
   if (unifiedCols) { await importUnifiedCsvRows(deck, unifiedCols, rows.slice(1)); return; }
 
-  let { isHeader, qIdx, correctIdx, choiceCols } = detectChoiceCsvColumns(rows[0]);
+  let { isHeader, qIdx, correctIdx, explanationIdx, choiceCols } = detectChoiceCsvColumns(rows[0]);
   const dataRows = isHeader ? rows.slice(1) : rows;
   if (!isHeader) {
-    // ★ 見出しが無い場合は「問題, 選択肢1〜5, 正解」の固定7列とみなす
-    qIdx = 0; correctIdx = 6;
+    // 見出しが無い場合は「問題, 選択肢1〜5, 正解, 解説」の順とみなす
+    qIdx = 0; correctIdx = 6; explanationIdx = 7;
     choiceCols = [1, 2, 3, 4, 5].map((col, i) => ({ col, num: i + 1 }));
   }
 
@@ -217,13 +218,15 @@ async function handleChoiceCsvImport(event) {
     let q = (r[qIdx] || '').trim();
     let rawChoices = choiceCols.map(({ col }) => (r[col] || '').trim());
     let correctRaw = (r[correctIdx] || '').trim();
+    let explanation = (r[explanationIdx] || '').trim();
     if (!q || !correctRaw) { skippedEmpty++; continue; }
 
-    const before = q + rawChoices.join('') + correctRaw;
+    const before = q + rawChoices.join('') + correctRaw + explanation;
     q = stripBugChars(q);
     rawChoices = rawChoices.map(stripBugChars);
     correctRaw = stripBugChars(correctRaw);
-    if ((q + rawChoices.join('') + correctRaw) !== before) sanitized++;
+    explanation = stripBugChars(explanation);
+    if ((q + rawChoices.join('') + correctRaw + explanation) !== before) sanitized++;
     if (!q || !correctRaw) { skippedEmpty++; continue; }
 
     // ★ 空欄の選択肢列は詰めて（無いものとして）扱う
@@ -240,7 +243,7 @@ async function handleChoiceCsvImport(event) {
     if (findDuplicateCardIndex(deck, q, answerText) !== -1) { skippedDup++; continue; }
 
     deck.cards.push({
-      id: genId(), type: 'choice', question: q, answer: answerText, explanation: '',
+      id: genId(), type: 'choice', question: q, answer: answerText, explanation,
       choices, correct_indices: correct,
       imgs_q: [], imgs_a: [], imgs_e: [],
     });
