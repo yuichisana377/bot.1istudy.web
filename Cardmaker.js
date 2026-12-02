@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="e958844bd2";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="0e4010be36";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -7433,12 +7433,16 @@ async function editExistingImg(arr, i, rerender) {
   try {
     await loadChunkWithFeedback('imgedit', '/Cardmaker-imgedit.js');
     if (!window.cmEditImage) throw new Error('editor');
-    const edited = await window.cmEditImage(arr[i]);
+    const src = arr[i];
+    const edited = await window.cmEditImage(src);
     if (!edited) return;
-    arr[i] = edited;
+    // エディタを開いている間に画像の削除などで番号がずれていても、元の画像を探して差し替える
+    const idx = arr[i] === src ? i : arr.indexOf(src);
+    if (idx < 0) return;
+    arr[idx] = edited;
     rerender();
   } catch (e) {
-    await showCmAlert({ title: '画像を編集できませんでした', desc: 'もう一度試してください。' });
+    await showCmAlert({ title: '画像を編集できませんでした', desc: '画像が読み込めないか、編集機能を読み込めませんでした。' });
   }
 }
 function removeModalImg(k,i) { editImgBuf[k].splice(i,1); renderModalImgStrip(k); }
