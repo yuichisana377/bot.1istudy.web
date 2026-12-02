@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="5e824cd26a";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="91d4370688";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -835,7 +835,8 @@ function countCardsRecursive(folderId) {
 //    （一覧を開いたときに一部のデッキがまだ未読み込みでも壊れないようにするため）
 function countUnsureRecursive(folderId) {
   return collectDecksInFolder(folderId).reduce((sum, d) => {
-    if (d.cardsLoaded === false) return sum;
+    // ★ 未読み込みデッキは「わからない」記録の件数で暫定表示（読み込み後に正確な値へ置き換わる）
+    if (d.cardsLoaded === false) return sum + Math.min(getUnsureSet(d.id).size, d.count ?? Infinity);
     const unsure = getUnsureSet(d.id);
     return sum + d.cards.filter(c => unsure.has(cardKey(c))).length;
   }, 0);
@@ -1727,9 +1728,13 @@ function renderDeckListUI() {
     //   （pubBadge・unsureBadge の判定でも使うため、先に計算しておく）
     const questionCount = d.filename ? (d.count ?? d.cards.length) : d.cards.length;
     let unsureBadge = '';
-    if (d.cardsLoaded !== false) {
+    {
       const unsureSet   = getUnsureSet(d.id);
-      const unsureCount = d.cards.filter(c => unsureSet.has(cardKey(c))).length;
+      // ★ カード本体が未読み込みの間は、わからない記録の件数で暫定表示する（読み込み後に正確な値へ置換）。
+      //   これで一覧を開いた瞬間にバッジが出る（本体の取得完了を待たない）
+      const unsureCount = d.cardsLoaded === false
+        ? Math.min(unsureSet.size, d.count ?? Infinity)
+        : d.cards.filter(c => unsureSet.has(cardKey(c))).length;
       unsureBadge = unsureCount > 0 ? `<span class="unsure-badge">${Icons.cmHtml('bookmark', {size:13})} ${unsureCount}</span>` : '';
     }
     // ★ 追加：プレイの進捗（青＝プレイ中＝続きから再開できる下書きあり、
