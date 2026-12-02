@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="91d4370688";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="05f0a509f0";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -7117,7 +7117,7 @@ async function deleteCardComment(commentId) {
 let revealWaiting = false; // 手書きの認識待ち中の二重押し防止
 async function revealAnswer() {
   // ★ 手書きモードで認識が済んでいなければ、終わるまで「採点する」にスピナーを出して待つ
-  if (studyHandwriting && typeof hwPending === 'function' && hwPending()) {
+  if (studyHandwriting && typeof hwPending === 'function' && (hwPending() || (typeof hwRecognizeFailed === 'function' && hwRecognizeFailed()))) {
     if (revealWaiting) return;
     revealWaiting = true;
     const idx = studyIdx;
@@ -7125,6 +7125,8 @@ async function revealAnswer() {
     setBtnLoading(btn, true, '認識中…');
     try { await hwFlush(); } catch (e) {} finally { setBtnLoading(btn, false); revealWaiting = false; }
     if (idx !== studyIdx) return; // 待っている間に別のカードへ移っていたら採点しない
+    // 認識に失敗して入力欄が空のままなら「未回答」で採点せず、手書きパッドを残してやり直し／直接入力を促す
+    if (typeof hwRecognizeFailed === 'function' && hwRecognizeFailed()) return;
   }
   document.getElementById('study-answer-panel').classList.add('show'); { const _sb = document.querySelector('#screen-study .study-bottom'); if (_sb) _sb.scrollTop = 0; } // 解答が画面外に出ないよう先頭へ
   document.getElementById('study-reveal-bar').style.display = 'none';

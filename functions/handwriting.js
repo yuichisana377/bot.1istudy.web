@@ -51,13 +51,21 @@ export async function onRequestPost({ request }) {
   };
 
   try {
-    const res = await fetch(RECOGNIZE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(8000),
-    });
-    const r = await res.json();
+    // 上流が稀に固まるため、短いタイムアウトで1回だけやり直す（最大約9秒）
+    let r = null, lastErr = null;
+    for (let attempt = 0; attempt < 2 && !r; attempt++) {
+      try {
+        const res = await fetch(RECOGNIZE_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(attempt === 0 ? 4500 : 4000),
+        });
+        r = await res.json();
+        if (!Array.isArray(r) || r[0] !== "SUCCESS") { lastErr = new Error("bad_upstream"); r = null; }
+      } catch (e) { lastErr = e; }
+    }
+    if (!r) throw lastErr || new Error("upstream");
     // 形式: ["SUCCESS", [[ "<id>", ["候補1","候補2",...], ... ]]]
     if (!Array.isArray(r) || r[0] !== "SUCCESS" || !r[1] || !r[1][0] || !Array.isArray(r[1][0][1])) {
       return json({ ok: false, error: "recognize_failed" }, 502);

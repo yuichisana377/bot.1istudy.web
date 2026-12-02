@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="91d4370688";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="05f0a509f0";/*@end*/// ============================================================
 //  Cardmaker-handwriting.js — 手書き解答パッド（漢字モード）
 //  ─────────────────────────────────────────────
 //  学習画面（screen-study）の自動採点で、解答入力欄の上に手書きキャンバスを出す。
@@ -18,6 +18,7 @@
   let t0 = 0;
   let timer = null;
   let waiting = false;       // 書き終えて認識の開始待ち（タイマー中）
+  let lastFailed = false;    // 直近の認識が失敗した（採点時にやり直すため）
   let inflight = null;       // 認識リクエスト中のPromise
   let seq = 0;               // 古い認識結果で新しい結果を上書きしないための連番
 
@@ -189,6 +190,7 @@
 
   function cancelTimer() { clearTimeout(timer); waiting = false; }
   function startRecognize() { inflight = recognize().finally(() => { inflight = null; }); return inflight; }
+  function hasInk() { return strokes.length > 0; }
 
   function scheduleRecognize() {
     cancelTimer();
@@ -200,7 +202,7 @@
   function setStatus(text) { const s = el('hw-status'); if (s) s.textContent = text; }
 
   async function recognize() {
-    if (!strokes.length) return;
+    if (!strokes.length) return true;
     const my = ++seq;
     const r = canvas.getBoundingClientRect();
     // 書いた範囲に合わせて左の空白を詰め、その幅を送る（空白の多い横長のままだと認識しにくいため）
@@ -219,19 +221,23 @@
         signal: AbortSignal.timeout(10000),
       });
       const data = await res.json();
-      if (my !== seq) return; // 認識中にさらに書き足された／消された
+      if (my !== seq) return true; // 認識中にさらに書き足された／消された
       if (!data.ok || !data.candidates || !data.candidates.length) throw new Error(data.error || 'no_result');
       el('study-answer-input').value = data.candidates[0];
+      lastFailed = false;
       setStatus('認識結果（違う時は書き直すか、下の欄で直接直せます）');
+      return true;
     } catch (e) {
-      if (my !== seq) return;
+      if (my !== seq) return true;
+      lastFailed = true;
       setStatus('認識できませんでした。もう一度書くか、下の欄に直接入力してください');
+      return false;
     }
   }
 
   // ── 公開関数（Cardmaker.js / Cardmaker.html から呼ぶ） ──
   window.hwClear = function () {
-    cancelTimer(); seq++;
+    cancelTimer(); seq++; lastFailed = false;
     strokes = []; cur = null; pointerId = null;
     if (scroller) scroller.scrollLeft = 0;
     if (canvas) redraw();
@@ -241,7 +247,7 @@
   };
   window.hwUndo = function () {
     if (!strokes.length) return;
-    cancelTimer(); seq++;
+    cancelTimer(); seq++; lastFailed = false;
     strokes.pop();
     redraw();
     if (strokes.length) scheduleRecognize();
@@ -251,8 +257,16 @@
   window.hwPending = function () { return waiting || !!inflight; };
   // 認識が終わるまで待つ（待機中なら待たずにすぐ認識を始める）
   window.hwFlush = async function () {
-    if (waiting) { cancelTimer(); await startRecognize(); }
-    else if (inflight) { try { await inflight; } catch (_) {} }
+    let ok = true;
+    if (waiting) { cancelTimer(); ok = await startRecognize(); }
+    else if (inflight) { try { ok = await inflight; } catch (_) { ok = false; } }
+    else if (lastFailed && strokes.length) ok = await startRecognize(); // 前回失敗していたらやり直す
+    return ok !== false;
+  };
+  // 書いた線があるのに、入力欄が空のまま（＝認識に失敗している）か
+  window.hwRecognizeFailed = function () {
+    const input = el('study-answer-input');
+    return strokes.length > 0 && lastFailed && !(input && input.value.trim());
   };
   // 採点が済んだら手書きパッドを隠す（次のカードでhwSetupが再び出す）。入力欄の値は残る。
   function setHandwritingMode(enabled) {
