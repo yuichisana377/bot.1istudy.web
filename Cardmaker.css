@@ -147,6 +147,7 @@ html, body {
   border-radius: 2px; overflow: hidden; border: 1px solid var(--border);
 }
 .img-thumb img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.img-thumb-del.img-thumb-edit { top: auto; bottom: 2px; }
 .img-thumb-del {
   position: absolute; top: 2px; right: 2px;
   width: 18px; height: 18px;

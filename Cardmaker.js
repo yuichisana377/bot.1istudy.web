@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="206a30eba6";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker.js"]="e958844bd2";/*@end*/// ============================================================
 //  Cardmaker.js — CardMaker専用スクリプト
 //  Cardmaker.html から読み込む
 // ============================================================
@@ -7391,7 +7391,7 @@ imgInput.addEventListener('change', async () => {
 //   DOM APIで組み立てる共通ヘルパーに統一する（imgBuf側はJS内で作った data: URL
 //   しか入らないので実害は薄いが、editImgBuf側は既存カード＝他人の入力を
 //   そのまま引き継ぐため、同じ描画関数を使い回すここでは常に安全な方だけ用意する）。
-function renderImgThumbStrip(container, imgs, onRemove) {
+function renderImgThumbStrip(container, imgs, onRemove, onEdit) {
   container.innerHTML = '';
   imgs.forEach((b, i) => {
     const wrap = document.createElement('div');
@@ -7406,17 +7406,40 @@ function renderImgThumbStrip(container, imgs, onRemove) {
     delBtn.addEventListener('click', () => onRemove(i));
     wrap.appendChild(img);
     wrap.appendChild(delBtn);
+    if (onEdit) {
+      // 追加済みの画像も切り抜き・印付けで編集し直せる
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'img-thumb-del img-thumb-edit';
+      editBtn.setAttribute('aria-label', '画像を編集');
+      editBtn.innerHTML = Icons.html('edit', {size:11, color:'#fff'});
+      editBtn.addEventListener('click', (ev) => { ev.stopPropagation(); onEdit(i); });
+      wrap.appendChild(editBtn);
+    }
     container.appendChild(wrap);
   });
 }
 function renderImgStrip(k) {
-  renderImgThumbStrip(document.getElementById('imgs-'+k), imgBuf[k], (i) => removeImg(k, i));
+  renderImgThumbStrip(document.getElementById('imgs-'+k), imgBuf[k], (i) => removeImg(k, i), (i) => editExistingImg(imgBuf[k], i, () => renderImgStrip(k)));
 }
 function removeImg(k,i) { imgBuf[k].splice(i,1); renderImgStrip(k); }
 
 // ★ 追加：カード編集モーダル用の画像ストリップ描画・削除
 function renderModalImgStrip(k) {
-  renderImgThumbStrip(document.getElementById('modal-imgs-'+k), editImgBuf[k], (i) => removeModalImg(k, i));
+  renderImgThumbStrip(document.getElementById('modal-imgs-'+k), editImgBuf[k], (i) => removeModalImg(k, i), (i) => editExistingImg(editImgBuf[k], i, () => renderModalImgStrip(k)));
+}
+// 追加済みの画像をエディタで開き直し、確定したらその位置の画像を差し替える（キャンセルなら何もしない）
+async function editExistingImg(arr, i, rerender) {
+  try {
+    await loadChunkWithFeedback('imgedit', '/Cardmaker-imgedit.js');
+    if (!window.cmEditImage) throw new Error('editor');
+    const edited = await window.cmEditImage(arr[i]);
+    if (!edited) return;
+    arr[i] = edited;
+    rerender();
+  } catch (e) {
+    await showCmAlert({ title: '画像を編集できませんでした', desc: 'もう一度試してください。' });
+  }
 }
 function removeModalImg(k,i) { editImgBuf[k].splice(i,1); renderModalImgStrip(k); }
 
