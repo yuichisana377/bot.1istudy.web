@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="867a9b4db6";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="b44ad2d6c6";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -1023,6 +1023,8 @@ function renderIntro(room) {
   if (bx) bx.style.display = doublePoints ? '' : 'none';
   const cm = document.getElementById('in-challenge-mark');
   if (cm) cm.style.display = room.is_challenge ? '' : 'none';
+  // ★ 先読み：出題前の「第N問」表示中に問題画像を取っておく（通信が遅い人でも出題時に待たされにくい）
+  for (let i = 0; i < (Number(room.intro_img_count_q) || 0); i++) fetchQuizImage(room.current_q, 'q', i);
   const ikey = roomCode + ':' + room.current_q;
   if ((doublePoints || room.is_challenge) && window.QzFx && window.__introFxFor !== ikey) {
     window.__introFxFor = ikey;
