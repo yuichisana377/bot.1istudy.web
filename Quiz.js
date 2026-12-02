@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="127780f167";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="2c3eb2dd5c";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -947,6 +947,7 @@ function notifyLateJoiners(room) {
   if (room.state === 'lobby' || knownPlayerRoom !== rid || !knownPlayerIds) {
     knownPlayerIds = new Set(ids); knownPlayerRoom = rid; return;
   }
+  if (room.state === 'reveal') return; // 正解発表中は見学中の人が一覧から外れるため比較しない
   const qn = typeof room.current_q === 'number' ? room.current_q + 1 : null;
   (room.players || []).forEach(p => {
     if (knownPlayerIds.has(p.id)) return;
@@ -1217,7 +1218,8 @@ function renderPlayScreen(room, opts) {
 
   document.getElementById(progressId).textContent = `Q ${room.current_q + 1} / ${room.total_questions}`;
   const me = room.players.find(p => p.id === STUDENT.id);
-  document.getElementById(scoreId).textContent = quizScoreText(me || { score: 0 });
+  // 見学中の本人は正解発表の一覧に載らないため、見つからないときは直前の表示を維持する
+  if (me || !document.getElementById(scoreId).textContent) document.getElementById(scoreId).textContent = quizScoreText(me || { score: 0 });
 
   // ★ 追加：途中参加でこの問題にはまだ混ざれない「見学中」の場合は、問題・選択肢の
   //   代わりに専用の案内だけを出す（ホストは常にactive_from_q=0なのでspectatingにはならない）。
