@@ -2,142 +2,157 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="0536ac7721">
-<script src="/Version.js?v=0536ac7721"></script>
+<meta name="app-version" content="e0cf22cd61">
+<script src="/Version.js?v=e0cf22cd61"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <title>管理者専用ページ</title>
 <style>
-:root {
-  color-scheme: light;
-  --ink: #172b40;
-  --muted: #4d6277;
-  --line: #d5e0ea;
-  --surface: #f3f7fb;
-  --accent: #075985;
-  --selected: #e0f2fe;
-  font: 100%/1.55 system-ui, sans-serif;
-}
-* { box-sizing: border-box; }
-body { margin: 0; color: var(--ink); background: var(--surface); }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-::selection { background: #b9e5ff; color: var(--ink); }
-[hidden] { display: none !important; }
-.top { background: #17354f; color: #fff; padding: 20px clamp(16px, 4vw, 48px); }
-.top-inner { max-width: 1440px; margin: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-h1, h2, h3, p { margin: 0; }
-h1 { font-size: 1.375rem; }
-h2 { font-size: 1.0625rem; }
-h3 { font-size: 1rem; }
-.readonly { border: 1px solid #90abc3; border-radius: 6px; padding: 2px 8px; font-size: .8125rem; }
-.workspace {
-  max-width: 1440px;
-  margin: auto;
-  padding: clamp(12px, 3vw, 32px);
-  display: grid;
-  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
-  gap: clamp(12px, 2vw, 24px);
-  align-items: start;
-}
-.files, .viewer { background: #fff; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
-.files { position: sticky; top: 16px; }
-.search { padding: 16px; border-bottom: 1px solid var(--line); }
-.search label { display: block; font-size: .875rem; margin: 12px 0 4px; }
-#q { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #879db0; border-radius: 6px; }
-#q::placeholder { color: var(--muted); }
-#list-status { min-height: 1.55em; margin-top: 8px; }
-#list { padding: 6px 8px; max-height: max(180px, calc(100dvh - 310px)); overflow: auto; }
-#list:empty { display: none; }
-.file {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: start;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  text-align: left;
-  font-size: .875rem;
-}
-.file:hover { background: var(--surface); }
-.file[aria-current="true"] { background: var(--selected); border-color: #8bc5e4; color: #08486c; }
-.file-name, #file-title { overflow-wrap: anywhere; }
-.meta { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.viewer { min-height: 280px; }
-.empty { padding: clamp(20px, 5vw, 48px); }
-.empty p { margin-top: 6px; color: var(--muted); }
-.file-header, .section { padding: clamp(14px, 2.4vw, 24px); }
-.file-header .meta { margin-top: 4px; }
-.section { border-top: 1px solid var(--line); }
-.section-header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-#view-mode { margin-top: 4px; overflow-wrap: anywhere; }
-.data {
-  padding: 12px;
-  color: var(--ink);
-  background: var(--surface);
-  border-radius: 8px;
-  font: .875rem/1.6 ui-monospace, Consolas, monospace;
-  overflow-wrap: anywhere;
-}
-.data pre { margin: 0; white-space: pre-wrap; font: inherit; }
-.tree details, .tree-row { margin-inline-start: .75em; }
-.tree > details, .tree > .tree-row { margin-inline-start: 0; }
-summary { cursor: pointer; }
-.raw { margin-top: 12px; }
-.raw pre { margin-top: 8px; }
-.k { color: #075985; }
-.s { color: #166534; }
-.n { color: #92400e; }
-.ad { background: #dcfce7; color: #14532d; }
-.de { background: #fee2e2; color: #7f1d1d; }
-.history-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
-.history-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.action { min-height: 42px; padding: 5px 10px; background: #fff; border: 1px solid #879db0; border-radius: 6px; font-size: .8125rem; }
-.action:hover, .action[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
-@media (max-width: 700px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); }
-  .files { position: static; }
-  #list { max-height: min(240px, 32vh); }
-}
+:root{color-scheme:light;--ink:#172b40;--muted:#556b80;--line:#d9e3ec;--surface:#f1f5f9;--accent:#0b66a0;--accent-d:#08486c;--selected:#e0f2fe;--add:#e6f6ea;--add-ink:#14532d;--del:#fdecec;--del-ink:#7f1d1d;
+font:100%/1.55 system-ui,"Hiragino Sans","Yu Gothic UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--surface)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,h3,h4,p{margin:0}
+.top{background:linear-gradient(135deg,#12304a,#1b4a6e);color:#fff;padding:16px clamp(16px,4vw,48px)}
+.top-inner{max-width:1500px;margin:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+h1{font-size:1.25rem}
+.badge{border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:1px 10px;font-size:.78rem}
+.top-stats{margin-left:auto;font-size:.82rem;opacity:.9}
+.workspace{max-width:1500px;margin:auto;padding:clamp(10px,2.5vw,24px);display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:clamp(10px,2vw,20px);align-items:start}
+.files,.viewer{background:#fff;border:1px solid var(--line);border-radius:12px;min-width:0}
+.files{position:sticky;top:12px;overflow:hidden}
+.search{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+#q{width:100%;min-height:42px;padding:8px 12px;border:1px solid #9bb0c2;border-radius:8px;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #b6c7d6;background:#fff;border-radius:999px;padding:2px 10px;font-size:.78rem;min-height:30px}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip .n{opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
+#list{padding:4px 8px 10px;max-height:max(220px,calc(100dvh - 300px));overflow:auto}
+.group-h{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:10px 6px 4px;font-size:.78rem;font-weight:700;color:var(--muted);text-align:left;letter-spacing:.02em}
+.group-h .caret{transition:transform .15s}.group-h[aria-expanded=false] .caret{transform:rotate(-90deg)}
+.group-h .n{margin-left:auto;font-weight:400}
+.file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;min-height:44px;padding:7px 10px;border:1px solid transparent;border-radius:8px;background:none;text-align:left}
+.file:hover{background:var(--surface)}
+.file[aria-current=true]{background:var(--selected);border-color:#8bc5e4}
+.file-label{font-size:.88rem;font-weight:600;overflow-wrap:anywhere}
+.file-sub{grid-column:1;font-size:.72rem;color:var(--muted);overflow-wrap:anywhere}
+.file .size{grid-row:1;grid-column:2;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums;align-self:center}
+.meta{font-size:.8125rem;color:var(--muted)}
+.viewer{min-height:300px}
+.empty{padding:clamp(24px,6vw,64px);text-align:center}.empty p{margin-top:6px;color:var(--muted)}
+.empty .big{font-size:2.4rem}
+.file-header{padding:clamp(14px,2.4vw,22px);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between}
+.file-header h2{font-size:1.15rem;overflow-wrap:anywhere}
+.path{font:.76rem ui-monospace,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fact{background:var(--surface);border-radius:999px;padding:2px 10px;font-size:.78rem}
+.section{border-top:1px solid var(--line);padding:clamp(12px,2.2vw,22px)}
+.section-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+h3{font-size:1rem}
+.tabs{display:inline-flex;background:var(--surface);border-radius:8px;padding:3px;gap:2px}
+.tab{border:0;background:none;border-radius:6px;padding:4px 12px;min-height:34px;font-size:.84rem}
+.tab[aria-selected=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700;color:var(--accent-d)}
+.action{min-height:36px;padding:3px 12px;background:#fff;border:1px solid #9bb0c2;border-radius:8px;font-size:.82rem}
+.action:hover,.action[aria-pressed=true]{background:var(--selected);color:var(--accent-d)}
+.banner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff8e1;border:1px solid #f0d98a;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:.84rem}
+.data{min-width:0}
+.kv{display:grid;grid-template-columns:minmax(110px,220px) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kv>dt,.kv>dd{margin:0;padding:8px 12px;border-top:1px solid var(--line);min-width:0}
+.kv>dt:first-of-type,.kv>dt:first-of-type+dd{border-top:0}
+.kv>dt{background:#f7fafc;font-size:.84rem;font-weight:600}
+.kv>dt small{display:block;font:400 .68rem ui-monospace,Consolas,monospace;color:var(--muted)}
+.kv>dd{overflow-wrap:anywhere}
+.sub{margin-top:0}
+.block{margin:12px 0}
+.block>h4{font-size:.9rem;margin-bottom:6px;display:flex;gap:8px;align-items:baseline}
+.block>h4 small{font:400 .72rem ui-monospace,Consolas,monospace;color:var(--muted)}
+.tablebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.tablebar input{min-height:34px;padding:4px 10px;border:1px solid #9bb0c2;border-radius:8px;min-width:200px}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;max-width:340px;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#eef3f8;font-size:.78rem;z-index:1;white-space:nowrap}
+tbody tr:nth-child(even){background:#fafcfe}
+tbody tr:hover{background:#f0f7fc}
+td.idx{color:var(--muted);font-variant-numeric:tabular-nums;width:1%;white-space:nowrap}
+.tag{display:inline-block;border-radius:999px;padding:0 9px;font-size:.76rem;background:#e8eef4;margin:1px 3px 1px 0}
+.yes{background:#dcfce7;color:#14532d}.no{background:#eef0f2;color:#4b5563}
+.none{color:#94a3b8}
+.time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.more{background:none;border:1px dashed #9bb0c2;border-radius:6px;padding:0 8px;font-size:.76rem;color:var(--accent-d)}
+.longtext{white-space:pre-wrap}
+.text-view{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);border-radius:10px;padding:14px;line-height:1.75}
+.raw{background:#0f1f2e;color:#dbe8f3;border-radius:10px;padding:14px;overflow:auto;max-height:70vh;font:.8rem/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.tree details,.tree .tree-row{margin-inline-start:.9em}.tree>details,.tree>.tree-row{margin-inline-start:0}
+.tree{font:.82rem/1.7 ui-monospace,Consolas,monospace;background:var(--surface);border-radius:10px;padding:12px;overflow-wrap:anywhere}
+summary{cursor:pointer}.k{color:#075985}.s{color:#166534}.nn{color:#92400e}
+.history-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:9px 0;border-top:1px solid var(--line)}
+.history-row:first-child{border-top:0}
+.history-actions{display:flex;flex-wrap:wrap;gap:6px}
+.diffsum{display:flex;gap:10px;margin-bottom:8px;font-size:.85rem;font-weight:700}
+.diffsum .a{color:#15803d}.diffsum .d{color:#b91c1c}
+.diff{border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:70vh;font:.8rem/1.55 ui-monospace,Consolas,monospace}
+.dl{display:grid;grid-template-columns:3.2em 3.2em 1.4em minmax(0,1fr);min-width:max-content}
+.dl>span{padding:0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.dl .ln{color:#8aa0b3;text-align:right;user-select:none;background:#f7fafc}
+.dl.ad{background:var(--add)}.dl.ad .ln{background:#d3efdb}.dl.ad .sg{color:#15803d}
+.dl.de{background:var(--del)}.dl.de .ln{background:#f8d7d7}.dl.de .sg{color:#b91c1c}
+.dl.hk{background:#eef3f8;color:var(--muted)}
+.dl .dk{font-family:system-ui,sans-serif;font-weight:700}
+.dl .raw-k{color:#8aa0b3;font-size:.7rem;margin-left:6px}
+dialog{border:0;border-radius:14px;padding:0;width:min(720px,94vw);max-height:88vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,25,40,.5)}
+.dlg-h{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+.dlg-b{padding:14px 16px;overflow:auto;max-height:calc(88vh - 60px)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#12304a;color:#fff;padding:8px 16px;border-radius:999px;font-size:.84rem;z-index:50}
+@media(max-width:800px){.workspace{grid-template-columns:minmax(0,1fr)}.files{position:static}#list{max-height:min(280px,36vh)}.kv{grid-template-columns:1fr}.kv>dt{border-top:1px solid var(--line)}.top-stats{margin-left:0}}
 </style>
 </head>
 <body>
 <header class="top"><div class="top-inner">
-  <h1>管理者専用ページ</h1>
-  <span class="readonly">閲覧専用</span>
+  <h1>管理者ページ</h1>
+  <span class="badge">閲覧専用</span>
+  <span class="top-stats" id="top-stats" role="status"></span>
 </div></header>
 <div class="workspace">
   <aside class="files" aria-labelledby="files-heading">
     <div class="search">
-      <h2 id="files-heading">ファイル一覧</h2>
-      <label for="q">ファイル検索</label>
-      <input id="q" type="search" placeholder="ファイル名・パスで検索" aria-controls="list" disabled>
+      <h2 id="files-heading" class="meta" style="font-weight:700">データファイル</h2>
+      <input id="q" type="search" placeholder="名前・学籍番号・ファイル名で検索（/）" aria-label="ファイル検索" disabled>
+      <div class="chips" id="chips" role="group" aria-label="種類で絞り込み"></div>
       <p id="list-status" class="meta" role="status">読み込み中…</p>
     </div>
     <div id="list"></div>
   </aside>
   <main class="viewer">
     <div id="empty" class="empty">
-      <h2 id="empty-title">ファイルを選択</h2>
-      <p id="empty-description">選択したファイルの内容とバックアップ履歴がここに表示されます。</p>
+            <h2 id="empty-title">ファイルを選択</h2>
+      <p id="empty-description">左の一覧から選ぶと、内容を表や項目で見やすく表示します。バックアップ履歴の比較もできます。</p>
     </div>
     <div id="file" hidden>
       <header class="file-header">
-        <h2 id="file-title" tabindex="-1"></h2>
-        <p id="file-meta" class="meta"></p>
+        <div>
+          <h2 id="file-title" tabindex="-1"></h2>
+          <p id="file-path" class="path"></p>
+          <div id="file-facts" class="facts"></div>
+        </div>
       </header>
       <section class="section" aria-labelledby="view-title">
         <div class="section-header">
-          <div>
-            <h3 id="view-title" tabindex="-1">ファイル内容</h3>
-            <p id="view-mode" class="meta" role="status"></p>
+          <div><h3 id="view-title" tabindex="-1">内容</h3><p id="view-mode" class="meta" role="status"></p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button id="current" type="button" class="action" hidden>現在の内容に戻る</button>
+            <div class="tabs" id="tabs" role="tablist" aria-label="表示形式" hidden>
+              <button class="tab" role="tab" data-t="friendly" aria-selected="true">見やすい表示</button>
+              <button class="tab" role="tab" data-t="tree" aria-selected="false">ツリー</button>
+              <button class="tab" role="tab" data-t="raw" aria-selected="false">JSON原文</button>
+            </div>
+            <button id="copy" type="button" class="action" hidden>コピー</button>
           </div>
-          <button id="current" type="button" class="action" hidden>現在の内容に戻る</button>
         </div>
         <p id="view-status" class="meta" role="status" hidden></p>
         <div id="view" class="data" hidden></div>
@@ -150,6 +165,7 @@ summary { cursor: pointer; }
     </div>
   </main>
 </div>
-<script src="/Admin.js?v=0536ac7721"></script>
+<dialog id="dlg"><div class="dlg-h"><h3 id="dlg-title">詳細</h3><button type="button" class="action" id="dlg-close">閉じる</button></div><div class="dlg-b" id="dlg-body"></div></dialog>
+<script src="/Admin.js?v=e0cf22cd61"></script>
 </body>
 </html>
