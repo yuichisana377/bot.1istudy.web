@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="0e4010be36";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="867a9b4db6";/*@end*/// ============================================================
 //  Cardmaker-handwriting.js — 手書き解答パッド（漢字モード）
 //  ─────────────────────────────────────────────
 //  学習画面（screen-study）の自動採点で、解答入力欄の上に手書きキャンバスを出す。
@@ -13,6 +13,7 @@
   const WIDTH_FACTOR = 3;   // 書く場所の横幅＝表示幅の何倍か
   let strokes = [];          // [{xs:[], ys:[], ts:[]}]
   let pointerId = null;
+  let curType = '';
   let cur = null;            // 書いている最中のストローク
   let t0 = 0;
   let timer = null;
@@ -75,9 +76,53 @@
     return [e.clientX - r.left, e.clientY - r.top];
   }
 
+  // ── Apple Pencil対策（手のひら誤タッチ） ──
+  // ペンを一度でも検知したら、指（touch）の入力は手書きに使わない。
+  // ペンが触れている間・ホバー中・離した直後は、画面全体で指のタップ／スクロールも無視する
+  // （手を置いて書いても、ほかのボタンやスクロールに当たらないように）。
+  let penSeen = false, penDown = false, penHover = false, penUpAt = 0;
+  const PEN_GRACE_MS = 600;
+  function penGuardOn() {
+    return penSeen && (penDown || penHover || Date.now() - penUpAt < PEN_GRACE_MS);
+  }
+  function handwritingVisible() {
+    const w = el('study-handwriting-wrap');
+    return !!w && w.style.display !== 'none';
+  }
+  function installPenGuard() {
+    const swallow = e => {
+      if (!handwritingVisible() || !penGuardOn()) return;
+      if (e.pointerType && e.pointerType !== 'touch') return;
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+    };
+    ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(t =>
+      document.addEventListener(t, swallow, { capture: true, passive: false }));
+    document.addEventListener('touchmove', swallow, { capture: true, passive: false });
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType === 'pen') { penSeen = true; penHover = true; }
+    }, true);
+    document.addEventListener('pointerout', e => {
+      if (e.pointerType === 'pen') { penHover = false; penUpAt = Date.now(); }
+    }, true);
+    document.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'pen') { penSeen = true; penDown = true; }
+    }, true);
+    const penEnd = e => { if (e.pointerType === 'pen') { penDown = false; penUpAt = Date.now(); } };
+    document.addEventListener('pointerup', penEnd, true);
+    document.addEventListener('pointercancel', penEnd, true);
+  }
+
   function onDown(e) {
     e.preventDefault();
+    if (e.pointerType === 'pen') {
+      // 手のひらが先に触れて始まってしまった線は捨て、ペンを優先する
+      if (pointerId !== null && cur && curType === 'touch') { cur = null; pointerId = null; redraw(); }
+    } else if (e.pointerType === 'touch' && penSeen) {
+      return; // ペン使用中の指（手のひら）は無視
+    }
     if (pointerId !== null || e.button > 0) return;
+    curType = e.pointerType;
     const input = el('study-answer-input');
     if (document.activeElement === input) input.blur();
     pointerId = e.pointerId;
@@ -218,6 +263,7 @@
       ctx = canvas.getContext('2d');
       bar.addEventListener('input', () => { scroller.scrollLeft = Number(bar.value); });
       scroller.addEventListener('scroll', syncBar);
+      installPenGuard();
       canvas.addEventListener('pointerdown', onDown);
       canvas.addEventListener('pointermove', onMove);
       canvas.addEventListener('pointerup', onUp);
