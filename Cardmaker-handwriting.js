@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="05f0a509f0";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="7ac4041ff2";/*@end*/// ============================================================
 //  Cardmaker-handwriting.js — 手書き解答パッド（漢字モード）
 //  ─────────────────────────────────────────────
 //  学習画面（screen-study）の自動採点で、解答入力欄の上に手書きキャンバスを出す。
@@ -105,11 +105,15 @@
   }
   function handwritingVisible() {
     const w = el('study-handwriting-wrap');
-    return !!w && w.style.display !== 'none';
+    const s = el('screen-study');
+    return !!w && w.style.display !== 'none' && (!s || s.classList.contains('active'));
   }
   const swallow = e => {
     if (!handwritingVisible() || !penGuardOn()) return;
     if (e.pointerType && e.pointerType !== 'touch') return;
+    // TouchEvent/clickにはpointerTypeが無い。Apple Pencilの操作は通す
+    if (e.changedTouches && Array.from(e.changedTouches).some(x => x.touchType === 'stylus')) return;
+    if (!e.pointerType && !e.changedTouches && lastDownType === 'pen') return;
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
   };
@@ -124,6 +128,7 @@
       else document.removeEventListener(t, swallow, { capture: true });
     });
   }
+  let lastDownType = '';
   function resetPenState() { penDown = false; penHover = false; penLastAt = 0; }
   function installPenTracking() {
     const mark = (e, fn) => {
@@ -131,6 +136,7 @@
       penSeen = true; penLastAt = Date.now(); fn();
     };
     const opt = { capture: true, passive: true };
+    document.addEventListener('pointerdown', e => { lastDownType = e.pointerType; }, opt);
     document.addEventListener('pointerover', e => mark(e, () => { if (!penDown) penHover = true; }), opt);
     document.addEventListener('pointermove', e => mark(e, () => { if (!penDown) penHover = true; }), opt);
     document.addEventListener('pointerout', e => mark(e, () => { penHover = false; }), opt);
@@ -189,7 +195,16 @@
   }
 
   function cancelTimer() { clearTimeout(timer); waiting = false; }
-  function startRecognize() { inflight = recognize().finally(() => { inflight = null; }); return inflight; }
+  function startRecognize() {
+    // 重なった認識のうち古いほうが先に終わっても、新しいほうの inflight を消さない
+    const p = recognize().finally(() => { if (inflight === p) inflight = null; });
+    inflight = p;
+    return p;
+  }
+  function timeoutSignal(ms) {
+    if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) return AbortSignal.timeout(ms);
+    const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal;
+  }
   function hasInk() { return strokes.length > 0; }
 
   function scheduleRecognize() {
@@ -218,7 +233,7 @@
           width: sendW, height: Math.round(r.height),
           ink: strokes.map(s => [s.xs.map(x => Math.round(x) - offX), s.ys.map(Math.round), s.ts]),
         }),
-        signal: AbortSignal.timeout(10000),
+        signal: timeoutSignal(10000),
       });
       const data = await res.json();
       if (my !== seq) return true; // 認識中にさらに書き足された／消された
@@ -230,6 +245,7 @@
     } catch (e) {
       if (my !== seq) return true;
       lastFailed = true;
+      el('study-answer-input').value = ''; // 古い認識結果が残ったまま採点されないよう空にする
       setStatus('認識できませんでした。もう一度書くか、下の欄に直接入力してください');
       return false;
     }
@@ -257,10 +273,11 @@
   window.hwPending = function () { return waiting || !!inflight; };
   // 認識が終わるまで待つ（待機中なら待たずにすぐ認識を始める）
   window.hwFlush = async function () {
-    let ok = true;
-    if (waiting) { cancelTimer(); ok = await startRecognize(); }
-    else if (inflight) { try { ok = await inflight; } catch (_) { ok = false; } }
-    else if (lastFailed && strokes.length) ok = await startRecognize(); // 前回失敗していたらやり直す
+    let ok = true, awaited = false;
+    if (waiting) { cancelTimer(); awaited = true; ok = await startRecognize(); }
+    // 待っている間に新しい認識へ置き換わることがあるので、最新のものまで待つ
+    for (let i = 0; inflight && i < 5; i++) { awaited = true; try { ok = await inflight; } catch (_) { ok = false; } }
+    if (!awaited && lastFailed && strokes.length) ok = await startRecognize(); // 前回失敗していたらやり直す
     return ok !== false;
   };
   // 書いた線があるのに、入力欄が空のまま（＝認識に失敗している）か
