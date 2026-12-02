@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="1ee06c038b";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Cardmaker-handwriting.js"]="5e824cd26a";/*@end*/// ============================================================
 //  Cardmaker-handwriting.js — 手書き解答パッド（漢字モード）
 //  ─────────────────────────────────────────────
 //  学習画面（screen-study）の自動採点で、解答入力欄の上に手書きキャンバスを出す。
@@ -50,14 +50,23 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  // 描画要求は1フレームに1回へまとめる（Apple Pencilは毎秒240回前後イベントが来るため）
+  let redrawQueued = false;
   function redraw() {
+    if (redrawQueued) return;
+    redrawQueued = true;
+    requestAnimationFrame(() => { redrawQueued = false; redrawNow(); });
+  }
+  let inkColor = '#111';
+  function redrawNow() {
     if (!canvas) return;
     layoutWidth();
     sizeCanvas();
     const r = canvas.getBoundingClientRect();
     ctx.clearRect(0, 0, r.width, r.height);
     ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = cssVar('--text', '#111');
+    inkColor = cssVar('--text', '#111');
+    ctx.strokeStyle = inkColor;
     const all = cur ? strokes.concat([cur]) : strokes;
     for (const s of all) {
       ctx.beginPath();
@@ -80,37 +89,57 @@
   // ペンを一度でも検知したら、指（touch）の入力は手書きに使わない。
   // ペンが触れている間・ホバー中・離した直後は、画面全体で指のタップ／スクロールも無視する
   // （手を置いて書いても、ほかのボタンやスクロールに当たらないように）。
-  let penSeen = false, penDown = false, penHover = false, penUpAt = 0;
-  const PEN_GRACE_MS = 600;
+  let penSeen = false, penDown = false, penHover = false, penLastAt = 0;
+  const PEN_GRACE_MS = 600;        // ペンを離した直後
+  const PEN_HOVER_STALE_MS = 1500; // ホバー中扱いの有効期限（pointeroutが届かなくても解除される）
+  const PEN_DOWN_STALE_MS = 5000;  // 接触中扱いの有効期限（pointerupが届かなくても解除される）
+  // 状態は最後のペンイベントからの経過時間で必ず失効する。pointerup/outの取りこぼしで
+  // ガードが永久にオンになり、指での操作が全部無視され続ける、という固まりを防ぐ。
   function penGuardOn() {
-    return penSeen && (penDown || penHover || Date.now() - penUpAt < PEN_GRACE_MS);
+    if (!penSeen) return false;
+    const idle = Date.now() - penLastAt;
+    if (penDown) return idle < PEN_DOWN_STALE_MS;
+    if (penHover) return idle < PEN_HOVER_STALE_MS;
+    return idle < PEN_GRACE_MS;
   }
   function handwritingVisible() {
     const w = el('study-handwriting-wrap');
     return !!w && w.style.display !== 'none';
   }
-  function installPenGuard() {
-    const swallow = e => {
-      if (!handwritingVisible() || !penGuardOn()) return;
-      if (e.pointerType && e.pointerType !== 'touch') return;
-      if (e.cancelable) e.preventDefault();
-      e.stopPropagation();
+  const swallow = e => {
+    if (!handwritingVisible() || !penGuardOn()) return;
+    if (e.pointerType && e.pointerType !== 'touch') return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+  };
+  const SWALLOW_EVENTS = ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'touchmove'];
+  let swallowOn = false;
+  // 非passiveのtouchmoveリスナーが常にあるとページ全体のスクロールが重くなるため、手書きパッド表示中だけ付ける
+  function setPenSwallow(on) {
+    if (on === swallowOn) return;
+    swallowOn = on;
+    SWALLOW_EVENTS.forEach(t => {
+      if (on) document.addEventListener(t, swallow, { capture: true, passive: false });
+      else document.removeEventListener(t, swallow, { capture: true });
+    });
+  }
+  function resetPenState() { penDown = false; penHover = false; penLastAt = 0; }
+  function installPenTracking() {
+    const mark = (e, fn) => {
+      if (e.pointerType !== 'pen') return;
+      penSeen = true; penLastAt = Date.now(); fn();
     };
-    ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(t =>
-      document.addEventListener(t, swallow, { capture: true, passive: false }));
-    document.addEventListener('touchmove', swallow, { capture: true, passive: false });
-    document.addEventListener('pointerover', e => {
-      if (e.pointerType === 'pen') { penSeen = true; penHover = true; }
-    }, true);
-    document.addEventListener('pointerout', e => {
-      if (e.pointerType === 'pen') { penHover = false; penUpAt = Date.now(); }
-    }, true);
-    document.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'pen') { penSeen = true; penDown = true; }
-    }, true);
-    const penEnd = e => { if (e.pointerType === 'pen') { penDown = false; penUpAt = Date.now(); } };
-    document.addEventListener('pointerup', penEnd, true);
-    document.addEventListener('pointercancel', penEnd, true);
+    const opt = { capture: true, passive: true };
+    document.addEventListener('pointerover', e => mark(e, () => { if (!penDown) penHover = true; }), opt);
+    document.addEventListener('pointermove', e => mark(e, () => { if (!penDown) penHover = true; }), opt);
+    document.addEventListener('pointerout', e => mark(e, () => { penHover = false; }), opt);
+    document.addEventListener('pointerdown', e => mark(e, () => { penDown = true; }), opt);
+    const end = e => mark(e, () => { penDown = false; });
+    document.addEventListener('pointerup', end, opt);
+    document.addEventListener('pointercancel', end, opt);
+    // 画面を離れた／フォーカスを失った時は状態を捨てる
+    window.addEventListener('blur', resetPenState);
+    document.addEventListener('visibilitychange', resetPenState);
   }
 
   function onDown(e) {
@@ -138,7 +167,11 @@
     e.preventDefault();
     const [x, y] = pos(e);
     cur.xs.push(x); cur.ys.push(y); cur.ts.push(Date.now() - t0);
-    redraw();
+    const n = cur.xs.length;
+    if (n >= 2 && !redrawQueued) { // 全再描画待ちの間は、そちらがまとめて描く
+      ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = inkColor;
+      ctx.beginPath(); ctx.moveTo(cur.xs[n - 2], cur.ys[n - 2]); ctx.lineTo(x, y); ctx.stroke();
+    } else redraw();
   }
   function onUp(e) {
     if (!cur || e.pointerId !== pointerId) return;
@@ -233,6 +266,7 @@
     cancelTimer(); seq++;
     const wrap = el('study-handwriting-wrap');
     if (wrap) wrap.style.display = 'none';
+    setPenSwallow(false);
     setHandwritingMode(false);
     cur = null; pointerId = null;
   };
@@ -254,6 +288,7 @@
     const wrap = el('study-handwriting-wrap');
     if (!wrap) return;
     wrap.style.display = enabled ? '' : 'none';
+    setPenSwallow(!!enabled);
     setHandwritingMode(enabled);
     if (!enabled) { window.hwClear(); return; }
     if (!canvas) {
@@ -263,7 +298,7 @@
       ctx = canvas.getContext('2d');
       bar.addEventListener('input', () => { scroller.scrollLeft = Number(bar.value); });
       scroller.addEventListener('scroll', syncBar);
-      installPenGuard();
+      installPenTracking();
       canvas.addEventListener('pointerdown', onDown);
       canvas.addEventListener('pointermove', onMove);
       canvas.addEventListener('pointerup', onUp);

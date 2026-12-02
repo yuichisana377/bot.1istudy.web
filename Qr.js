@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Qr.js"]="1ee06c038b";/*@end*/// Qr.js — 依存なしの小さなQRコード生成器（バイトモード・誤り訂正レベルM・バージョン1〜10）。
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Qr.js"]="5e824cd26a";/*@end*/// Qr.js — 依存なしの小さなQRコード生成器（バイトモード・誤り訂正レベルM・バージョン1〜10）。
 // 外部ライブラリを読み込まない方針（CSPで許可外のため）で、参加URLのQR表示用に自作した。
 // 使い方：QrCode.svg('https://...', { size: 200 }) → 安全なSVG文字列（入力はSVGに埋め込まない）
 (function (global) {

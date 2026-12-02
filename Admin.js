@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Admin.js"]="1ee06c038b";/*@end*/
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Admin.js"]="5e824cd26a";/*@end*/
 (function () {
   const $ = (id) => document.getElementById(id);
   const sess = (() => { try { return JSON.parse(localStorage.getItem('sl_session')); } catch (e) { return null; } })();
