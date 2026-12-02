@@ -481,6 +481,9 @@ body.qz-reveal-scroll #screen-host-play .qz-timerbar-track, body.qz-reveal-scrol
 .qz-lb-mark.unanswered{ color:var(--text-dim); }
 /* ★ 追加：途中経過・最終結果のリストで自分の行をひと目で分かるようにする */
 .qz-lb-row-me{ border-color:var(--accent); background:var(--accent-soft); }
+.qz-guest-tag{ display:inline-block; margin-left:6px; padding:1px 6px; border-radius:999px; font-size:10px; font-weight:700; line-height:1.4; color:var(--text-sub,#64748b); background:rgba(100,116,139,.15); vertical-align:middle; white-space:nowrap; }
+.qz-player-chip .qz-guest-tag{ margin-left:0; }
+.qz-podium-col .qz-guest-tag{ margin:2px 0 0; }
 .qz-lb-row-me .qz-lb-name{ color:var(--accent); }
 
 /* ── 途中経過画面（#rk-list）だけのモーション追加 ─────────────
@@ -706,6 +709,37 @@ body.qz-order-drag-active{ cursor:grabbing; }
 @keyframes qzX2{ from{ transform:scale(.7); opacity:0; } to{ transform:scale(1); opacity:1; } }
 @media (prefers-reduced-motion: reduce){ .qz-x2, .qz-intro-line, #screen-intro.is-bonus .qz-intro-ring{ animation:none !important; } .qz-intro-line{ width:140px; } }
 
+.qz-bonus-badge.is-challenge{
+  background:#312e81; color:#fff; border-color:#312e81;
+  border-radius:8px; max-width:100%; text-align:center; line-height:1.5;
+  animation:none;
+}
+#screen-intro.is-challenge{
+  background:linear-gradient(155deg, #312e81 17%, #201b46 17% 83%, #312e81 83%);
+}
+#screen-intro.is-challenge .qz-intro-qnum{ color:#fff; }
+#screen-intro.is-challenge .qz-intro-sub{ color:#ddd6fe; }
+#screen-intro.is-challenge .qz-intro-ring{ display:none; }
+#screen-intro.is-challenge .qz-bonus-badge{
+  background:#ede9fe; color:#312e81; border-color:#ede9fe;
+  font-size:clamp(13px, 3.8vw, 17px); padding:8px 16px;
+}
+#screen-intro.is-challenge .qz-intro-line{
+  width:140px; background:#a5b4fc;
+  animation:qzChallengeLine .48s cubic-bezier(.22,1,.36,1) both;
+}
+.qz-chance{
+  margin-top:10px; padding:6px 18px; border-radius:999px; font-weight:800;
+  font-size:clamp(18px,6vw,26px); letter-spacing:.08em; color:#312e81;
+  background:linear-gradient(90deg,#c4b5fd,#a5b4fc); border:2px solid #ede9fe;
+  animation:qzX2 .5s cubic-bezier(.22,1,.36,1) both;
+}
+@media (prefers-reduced-motion: reduce){ .qz-chance{ animation:none; } }
+@keyframes qzChallengeLine{
+  from{ transform:scaleX(.25); }
+  to{ transform:scaleX(1); }
+}
+
 /* 制作クレジット: min-height:100dvh の画面の下端に重ねて、ページを伸ばさない（余計なスクロールを出さない） */
 .site-credit { margin-top: calc(-1 * (34px + env(safe-area-inset-bottom))); }
 
@@ -769,3 +803,7 @@ body.qz-order-drag-active{ cursor:grabbing; }
   border-radius:999px;cursor:pointer;opacity:.85;
 }
 .qz-report-btn:disabled{opacity:.5;cursor:default}
+
+.qz-join-toasts{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:10px;z-index:600;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:70vw}
+.qz-join-toast{background:rgba(30,41,59,.92);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);animation:qzJoinToast 4s ease forwards}
+@keyframes qzJoinToast{0%{opacity:0;transform:translateX(24px)}8%,88%{opacity:1;transform:none}100%{opacity:0;transform:translateX(24px)}}

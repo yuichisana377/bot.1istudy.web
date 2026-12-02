@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="0536ac7721";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="127780f167";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -277,6 +277,8 @@ function backToHomeFromResult() {
 //  再読み込みしても同じ参加者として復帰できる（毎回新しいゲストが増えないように）。
 // ============================================================
 let guestJoinCode = null;
+// ゲスト参加者の目印（順位表・参加者一覧用の小さなバッジ）
+function guestTag(p) { return p && p.guest ? '<span class="qz-guest-tag">ゲスト</span>' : ''; }
 function guestStoreKey(code) { return 'quizGuest:' + code; }
 async function startGuestFlow(code) {
   code = (code || '').trim().toUpperCase();
@@ -495,7 +497,7 @@ function setLateJoinOption(v) {
 // ★ 追加：詳細設定（専用画面screen-host-advanced、今後も項目を増やしやすいよう分離）。
 //   ボーナス問題：'auto'（難問を自動で）/'none'（無し）/'random'（ランダムにN問）/'last'（最後のN問）。
 //   出題時間・正解発表の表示時間もここに置く。いずれも作成のたびに既定値へ戻す。
-let hsBonusMode = 'auto';  // 既定は「自動」（普段の学習でわからない率が高い問題を5〜10%ほど2倍にする）
+let hsBonusMode = 'auto';  // 既定は「自動」（普段の学習でわからない率が高い問題を約10%ほど2倍にする）
 function openAdvancedSettingsScreen() {
   showScreenQ('host-advanced');
 }
@@ -818,8 +820,8 @@ async function submitCreateRoom() {
     body.bonus_mode = hsBonusMode;   // 'auto'：サーバーが難問から自動で選ぶ／'none'：ボーナス無し
   } else {
     const bonusCount = parseInt(document.getElementById('hs-bonus-count').value, 10);
-    if (!Number.isInteger(bonusCount) || bonusCount < 1) {
-      errEl.textContent = 'ボーナス問題の問数を正しく入力してください';
+    if (!Number.isInteger(bonusCount) || bonusCount < 1 || bonusCount > 5) {
+      errEl.textContent = 'ボーナス問題の問数は1〜5問で入力してください';
       return;
     }
     body.bonus_mode = hsBonusMode;
@@ -937,8 +939,31 @@ async function pollOnce() {
 // ============================================================
 //  描画：状態(state)に応じて出し分ける
 // ============================================================
+// 途中参加の通知：進行中（ロビー以外）に新しく players に現れた人を右上に表示する
+let knownPlayerIds = null, knownPlayerRoom = null;
+function notifyLateJoiners(room) {
+  const ids = (room.players || []).map(p => p.id);
+  const rid = room.code || room.id || '';
+  if (room.state === 'lobby' || knownPlayerRoom !== rid || !knownPlayerIds) {
+    knownPlayerIds = new Set(ids); knownPlayerRoom = rid; return;
+  }
+  const qn = typeof room.current_q === 'number' ? room.current_q + 1 : null;
+  (room.players || []).forEach(p => {
+    if (knownPlayerIds.has(p.id)) return;
+    knownPlayerIds.add(p.id);
+    if (room.state === 'ended') return;
+    let box = document.getElementById('qz-join-toasts');
+    if (!box) { box = document.createElement('div'); box.id = 'qz-join-toasts'; box.className = 'qz-join-toasts'; document.body.appendChild(box); }
+    const t = document.createElement('div');
+    t.className = 'qz-join-toast';
+    t.textContent = (qn ? '第' + qn + '問：' : '') + p.nickname + ' さんが参加しました';
+    box.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  });
+}
 function renderRoom(room) {
   lastRoomSnapshot = room;
+  notifyLateJoiners(room);
   // 正解発表中だけ、出題画面を自由にスクロールできるようにする（Quiz.css の qz-reveal-scroll）
   const revealScroll = room.state === 'reveal';
   if (document.body.classList.contains('qz-reveal-scroll') !== revealScroll) {
@@ -992,8 +1017,11 @@ function renderIntro(room) {
   const scr = document.getElementById('screen-intro');
   const doublePoints = room.is_bonus && !room.is_challenge;
   scr.classList.toggle('is-bonus', !!doublePoints);
+  scr.classList.toggle('is-challenge', !!room.is_challenge);
   const bx = document.getElementById('in-bonus-x2');
   if (bx) bx.style.display = doublePoints ? '' : 'none';
+  const cm = document.getElementById('in-challenge-mark');
+  if (cm) cm.style.display = room.is_challenge ? '' : 'none';
   const ikey = roomCode + ':' + room.current_q;
   if ((doublePoints || room.is_challenge) && window.QzFx && window.__introFxFor !== ikey) {
     window.__introFxFor = ikey;
@@ -1004,8 +1032,9 @@ function renderIntro(room) {
 function renderQuizSpecialBadge(id, question) {
   const badge = document.getElementById(id);
   badge.style.display = question.is_challenge || question.is_bonus ? '' : 'none';
+  badge.classList.toggle('is-challenge', !!question.is_challenge);
   badge.textContent = question.is_challenge
-    ? 'チャレンジ問題！ 正解で150点＋首位との差に応じた加点'
+    ? 'チャレンジ問題！ 正解で150点＋首位との差を縮める加点'
     : 'ボーナス問題！得点2倍';
 }
 
@@ -1152,7 +1181,7 @@ function playerChipsHtml(players) {
   return players.map(p => `
     <div class="qz-player-chip">
       <span class="qz-avatar" style="background:${escapeHtml(p.color)};color:${escapeHtml(p.text_color)}">${escapeHtml((p.nickname || '').slice(0, 2).toUpperCase())}</span>
-      ${escapeHtml(p.nickname)}
+      ${escapeHtml(p.nickname)}${guestTag(p)}
     </div>`).join('');
 }
 
@@ -1323,7 +1352,7 @@ function renderPlayScreen(room, opts) {
       //   点数（room.your_points）をそのまま表示する。
       const pointsText = room.your_points != null ? room.your_points : ''; // your_pointsが来なかった場合は点数を出さない
       feedbackEl.innerHTML = Icons.html('checkCircle', {size:15}) + (pointsText !== '' ? ` 正解！ +${pointsText}点` : ' 正解！');
-      if (room.your_challenge_bonus) feedbackEl.append(`（逆転ボーナス +${room.your_challenge_bonus}点）`);
+      if (room.your_challenge_bonus) feedbackEl.append(`（うち逆転ボーナス ${room.your_challenge_bonus}点）`);
       // ★ 演出（QuizFx.js）：紙吹雪・効果音・「+N」・連続正解。発表1回につき最初の描画でだけ出る
       const fx = window.QzFx ? QzFx.onReveal({ key: roomCode + ':' + room.current_q, correct: true, streak: room.your_streak, points: pointsText, anchor: feedbackEl }) : null;
       const streak = room.your_streak ?? fx?.streak ?? 0;
@@ -1435,7 +1464,7 @@ function miniLeaderboardHtml(players) {
     <div class="qz-lb-row">
       <span class="qz-lb-rank">${i + 1}</span>
       <span class="qz-avatar" style="background:${escapeHtml(p.color)};color:${escapeHtml(p.text_color)}">${escapeHtml((p.nickname || '').slice(0, 2).toUpperCase())}</span>
-      <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>
+      <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>${guestTag(p)}
       ${quizMarkHtml(p)}
       <span class="qz-lb-score">${escapeHtml(quizScoreText(p))}</span>
     </div>`).join('');
@@ -1491,7 +1520,7 @@ function renderRanking(room) {
     <div class="qz-lb-row${p.id === STUDENT.id ? ' qz-lb-row-me' : ''}" data-player-id="${p.id}" data-rank="${rank ?? ''}">
       <span class="qz-lb-rank">${rank ?? '—'}${moveHtml}</span>
       <span class="qz-avatar" style="background:${escapeHtml(p.color)};color:${escapeHtml(p.text_color)}">${escapeHtml((p.nickname || '').slice(0, 2).toUpperCase())}</span>
-      <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>
+      <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>${guestTag(p)}
       ${p.time_sec != null ? `<span class="qz-lb-time">${Number(p.time_sec).toFixed(1)}${escapeHtml(p.time_unit || '秒')}</span>` : ''}
       <span class="qz-lb-score">${escapeHtml(quizScoreText(p))}</span>
     </div>`;
@@ -2324,7 +2353,7 @@ function renderResult(room) {
     if (!p) return `<div class="qz-podium-col ${podiumClass[i]}"></div>`;
     return `
       <div class="qz-podium-col ${podiumClass[i]}">
-        <div class="qz-podium-name">${escapeHtml(p.nickname)}</div>
+        <div class="qz-podium-name">${escapeHtml(p.nickname)}</div>${guestTag(p)}
         <div class="qz-podium-score" data-n="${Number(p.score) || 0}" data-unit="${escapeHtml(p.score_unit || '点')}">${p.score}${escapeHtml(p.score_unit || '点')}</div>
         <div class="qz-podium-bar"><span class="qz-podium-medal">${medalMap[i]}</span></div>
       </div>`;
@@ -2334,7 +2363,7 @@ function renderResult(room) {
     <div class="qz-lb-row${p.id === STUDENT.id ? ' qz-lb-row-me' : ''}">
       <span class="qz-lb-rank">${p.calibration_progress == null ? i + 1 : '—'}</span>
       <span class="qz-avatar" style="background:${escapeHtml(p.color)};color:${escapeHtml(p.text_color)}">${escapeHtml((p.nickname || '').slice(0, 2).toUpperCase())}</span>
-      <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>
+      <span class="qz-lb-name">${escapeHtml(p.nickname)}</span>${guestTag(p)}
       ${p.time_sec != null ? `<span class="qz-lb-time">${Number(p.time_sec).toFixed(1)}${escapeHtml(p.time_unit || '秒')}</span>` : ''}
       <span class="qz-lb-score"${p.calibration_progress == null ? ` data-n="${Number(p.score) || 0}" data-unit="${escapeHtml(p.score_unit || '点')}"` : ''}>${escapeHtml(quizScoreText(p))}</span>
     </div>`).join('');
