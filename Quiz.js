@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="2c3eb2dd5c";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Quiz.js"]="e0cf22cd61";/*@end*/// ============================================================
 //  Quiz.js — みんなでクイズ（オンライン早押し4択）
 //  Quiz.html から読み込む。Cardmaker.js / Login.js と同じ
 //  ログインセッション（localStorage の sl_session）をそのまま使う。
@@ -820,8 +820,8 @@ async function submitCreateRoom() {
     body.bonus_mode = hsBonusMode;   // 'auto'：サーバーが難問から自動で選ぶ／'none'：ボーナス無し
   } else {
     const bonusCount = parseInt(document.getElementById('hs-bonus-count').value, 10);
-    if (!Number.isInteger(bonusCount) || bonusCount < 1 || bonusCount > 5) {
-      errEl.textContent = 'ボーナス問題の問数は1〜5問で入力してください';
+    if (!Number.isInteger(bonusCount) || bonusCount < 1) {
+      errEl.textContent = 'ボーナス問題の問数を正しく入力してください';
       return;
     }
     body.bonus_mode = hsBonusMode;

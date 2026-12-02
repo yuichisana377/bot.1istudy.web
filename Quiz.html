@@ -2,16 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="127780f167">
-<script src="/Version.js?v=127780f167"></script>
+<meta name="app-version" content="e0cf22cd61">
+<script src="/Version.js?v=e0cf22cd61"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0d9488">
 <title>みんなでクイズ</title>
 <!-- ★ CardMakerと見た目を揃えるため、独自のGoogle Fontsは使わず
      共通スタイル（Style.css）をCardmaker.htmlと同じ順序で読み込む -->
-<link rel="stylesheet" href="/Style.css?v=127780f167">
-<link rel="stylesheet" href="Quiz.css?v=127780f167">
+<link rel="stylesheet" href="/Style.css?v=e0cf22cd61">
+<link rel="stylesheet" href="Quiz.css?v=e0cf22cd61">
 </head>
 <body>
 <div id="js-fail-fallback" style="position:fixed;inset:0;z-index:999999;background:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:sans-serif;">
@@ -227,7 +227,7 @@ window.addEventListener('error', function (e) {
         <button type="button" class="qz-toggle-opt" data-bonus="last" onclick="setBonusMode('last')">最後の◯問</button>
       </div>
       <div id="hs-bonus-count-wrap" style="display:none;margin-top:.6rem">
-        <input type="number" id="hs-bonus-count" class="qz-input" min="1" max="5" value="1" placeholder="問数">
+        <input type="number" id="hs-bonus-count" class="qz-input" min="1" max="30" value="1" placeholder="問数">
       </div>
       <p class="qz-hint">「自動」は、普段の学習で「わからない」が付きやすい問題を5〜10%ほど自動で選びます（10問未満の部屋、手入力のオリジナル4択、学習データが無い問題は対象外）。指定した問題は、正解した時の得点が2倍になります（時間による得点も含めて2倍）。「ランダム」は作成時に抽選して決まり、途中で入れ替わりません。</p>
     </div>
@@ -469,15 +469,15 @@ window.addEventListener('error', function (e) {
   </div>
 </div>
 
-<script src="/Icons.js?v=127780f167"></script>
-<script src="/SwipeGuard.js?v=127780f167"></script>
-<script src="/Dialog.js?v=127780f167"></script>
-<script src="/Dropdown.js?v=127780f167"></script>
-<script src="/Qr.js?v=127780f167"></script>
-<script src="/Common.js?v=127780f167"></script>
-<script src="QuizFx.js?v=127780f167"></script>
-<script src="/WarningCheck.js?v=127780f167"></script>
-<script src="Quiz.js?v=127780f167"></script>
+<script src="/Icons.js?v=e0cf22cd61"></script>
+<script src="/SwipeGuard.js?v=e0cf22cd61"></script>
+<script src="/Dialog.js?v=e0cf22cd61"></script>
+<script src="/Dropdown.js?v=e0cf22cd61"></script>
+<script src="/Qr.js?v=e0cf22cd61"></script>
+<script src="/Common.js?v=e0cf22cd61"></script>
+<script src="QuizFx.js?v=e0cf22cd61"></script>
+<script src="/WarningCheck.js?v=e0cf22cd61"></script>
+<script src="Quiz.js?v=e0cf22cd61"></script>
 <div class="site-credit">Made with Claude (Anthropic)</div>
 </body>
 </html>
