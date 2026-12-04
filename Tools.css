@@ -1,0 +1,40 @@
+/* Tools.css — 便利機能ページ専用スタイル（使用ページ: Tools.html） */
+.tl-menu { display: flex; flex-direction: column; gap: 8px; }
+.tl-menu-item {
+  display: flex; flex-direction: column; gap: 4px; text-align: left; width: 100%;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+  padding: 14px; cursor: pointer; font-family: inherit;
+}
+.tl-menu-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.tl-menu-sub { font-size: 12px; color: var(--text-tertiary); }
+.tl-panel[hidden], .tl-menu[hidden] { display: none; }
+.tl-back { background: none; border: none; color: var(--text-secondary); font-size: 13px; font-family: inherit; cursor: pointer; padding: 4px 0; margin-bottom: 6px; }
+.tl-panel-title { font-size: 16px; font-weight: 800; color: var(--text); margin-bottom: 10px; }
+.tl-step { font-size: 13px; font-weight: 700; color: var(--text-secondary); margin: 18px 0 8px; }
+.tl-btn {
+  width: 100%; padding: 11px; border-radius: var(--r-md); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer;
+}
+.tl-btn-primary { margin-top: 14px; background: #0d9488; border-color: #0d9488; color: #fff; }
+.tl-btn:disabled { opacity: .45; cursor: not-allowed; }
+.tl-count { font-size: 12px; color: var(--text-tertiary); margin: 8px 2px; }
+.tl-count.is-ok { color: #16a34a; font-weight: 700; }
+.tl-count.is-over { color: #dc2626; font-weight: 700; }
+.tl-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tl-thumb { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.tl-thumb img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: #e2e8f0; }
+.tl-thumb-no { position: absolute; top: 4px; left: 4px; background: #0d9488; color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 7px; }
+.tl-thumb-bar { display: flex; }
+.tl-thumb-bar button { flex: 1; border: none; border-top: 1px solid var(--border); background: var(--surface); padding: 6px 0; font-size: 13px; cursor: pointer; color: var(--text-secondary); font-family: inherit; }
+.tl-thumb-bar button:disabled { opacity: .3; cursor: default; }
+.tl-thumb-bar .tl-del { color: #dc2626; }
+.tl-fields { display: flex; gap: 8px; }
+.tl-field { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.tl-field-id { flex: 0 0 110px; }
+.tl-field input { padding: 10px; border: 1px solid var(--border); border-radius: var(--r-md); font-size: 16px; font-family: inherit; background: var(--surface); color: var(--text); }
+.tl-fname-label { font-size: 11px; color: var(--text-tertiary); margin-top: 12px; }
+.tl-fname { font-size: 13px; font-weight: 700; color: var(--text); word-break: break-all; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--r-md); padding: 8px 10px; margin-top: 4px; min-height: 18px; }
+.tl-status { font-size: 12.5px; margin-top: 10px; min-height: 18px; color: var(--text-secondary); }
+.tl-status.is-error { color: #dc2626; }
+.tl-status.is-ok { color: #16a34a; font-weight: 700; }
+.tl-hint { font-size: 11px; color: var(--text-tertiary); margin-top: 10px; }
