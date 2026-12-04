@@ -43,3 +43,6 @@
 .tl-thumb-bar button { min-width: 0; padding: 6px 0; }
 .tl-menu-item, .tl-btn { box-sizing: border-box; max-width: 100%; }
 .tl-menu-title, .tl-panel-title, .tl-status { overflow-wrap: anywhere; }
+.tl-countrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tl-rev { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); border-radius: var(--r-md); padding: 6px 10px; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.tl-rev:disabled { opacity: .4; cursor: default; }

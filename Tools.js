@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="885c58fc6e";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="745ac58d31";/*@end*/// ============================================================
 //  Tools.js — 便利機能ページ
 //  ・国語Ⅰ甲B 授業プリント①～③：写真6枚（選んだ順）→ 1つのPDF → 提出用ファイル名でダウンロード
 //  ★ 写真はこの端末のブラウザ内だけで処理し、サーバーには送らない。
@@ -64,9 +64,14 @@ function prefetchOtherPages() {}
     const ready = items.length === NEED && f.sid.length === 2 && f.name.length > 0;
     $('tl-make').disabled = !ready || busy || picking;
     $('tl-pick').disabled = busy || picking;
+    $('tl-rev').disabled = busy || picking || items.length < 2;
   }
   $('tl-name').addEventListener('input', refreshForm);
 
+  $('tl-rev').addEventListener('click', () => {
+    if (busy || picking || items.length < 2) return;
+    items.reverse(); renderThumbs(); refreshForm();
+  });
   $('tl-pick').addEventListener('click', () => $('tl-file').click());
   $('tl-file').addEventListener('change', async (e) => {
     if (busy || picking) { e.target.value = ''; return; }
