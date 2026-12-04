@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="e1f5a260d2";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="39d9988231";/*@end*/// ============================================================
 //  Tools.js — 便利機能ページ
 //  ・国語Ⅰ甲B 授業プリント①～③：写真6枚（選んだ順）→ 1つのPDF → 提出用ファイル名でダウンロード
 //  ★ 写真はこの端末のブラウザ内だけで処理し、サーバーには送らない。
@@ -23,6 +23,7 @@ function prefetchOtherPages() {}
   let items = [];          // {id, file, thumb}
   let seq = 0;
   let busy = false;
+  let picking = false;     // 写真の読み込み処理中
 
   $('tl-open-kokugo').addEventListener('click', () => {
     $('tl-menu').hidden = true; $('tl-kokugo').hidden = false; window.scrollTo(0, 0);
@@ -61,14 +62,17 @@ function prefetchOtherPages() {}
     c.textContent = items.length + ' / ' + NEED + ' 枚' + (items.length > NEED ? '（多すぎます）' : '');
     c.className = 'tl-count' + (items.length === NEED ? ' is-ok' : items.length > NEED ? ' is-over' : '');
     const ready = items.length === NEED && f.sid.length === 2 && f.name.length > 0;
-    $('tl-make').disabled = !ready || busy;
+    $('tl-make').disabled = !ready || busy || picking;
+    $('tl-pick').disabled = busy || picking;
   }
   ['tl-sid', 'tl-name'].forEach((id) => $(id).addEventListener('input', refreshForm));
 
   $('tl-pick').addEventListener('click', () => $('tl-file').click());
   $('tl-file').addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files || []);   // 選択した順のまま
+    if (busy || picking) { e.target.value = ''; return; }
+    const files = Array.from(e.target.files || []);   // ピッカーが返した順のまま
     e.target.value = '';
+    picking = true; refreshForm();
     setStatus('');
     for (const file of files) {
       if (items.length >= NEED) { setStatus('写真は' + NEED + '枚までです。', 'error'); break; }
@@ -78,17 +82,20 @@ function prefetchOtherPages() {}
         setStatus('「' + file.name + '」は画像として読み込めませんでした。', 'error');
       }
     }
+    picking = false;
     renderThumbs(); refreshForm();
   });
 
   async function makeThumb(file) {
-    const bmp = await createImageBitmap(file);
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
     const k = Math.min(1, 240 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     if (bmp.close) bmp.close();
-    return c.toDataURL('image/jpeg', 0.7);
+    const url = c.toDataURL('image/jpeg', 0.7);
+    c.width = c.height = 0;   // メモリ解放（iOSのcanvas上限対策）
+    return url;
   }
 
   function renderThumbs() {
@@ -104,13 +111,14 @@ function prefetchOtherPages() {}
         if (cls) b.className = cls; b.disabled = disabled; b.addEventListener('click', fn); return b;
       };
       bar.appendChild(mk('←', '', i === 0, () => move(i, -1)));
-      bar.appendChild(mk('✕', 'tl-del', false, () => { items.splice(i, 1); renderThumbs(); refreshForm(); }));
+      bar.appendChild(mk('✕', 'tl-del', false, () => { if (busy) return; items.splice(i, 1); renderThumbs(); refreshForm(); }));
       bar.appendChild(mk('→', '', i === items.length - 1, () => move(i, 1)));
       card.append(img, no, bar);
       box.appendChild(card);
     });
   }
   function move(i, d) {
+    if (busy) return;
     const j = i + d; if (j < 0 || j >= items.length) return;
     [items[i], items[j]] = [items[j], items[i]]; renderThumbs();
   }
@@ -121,7 +129,7 @@ function prefetchOtherPages() {}
   }
 
   async function toJpeg(file) {
-    const bmp = await createImageBitmap(file);   // EXIFの向きは既定で反映される
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });   // EXIFの向きを反映
     const k = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
     const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -130,7 +138,8 @@ function prefetchOtherPages() {}
     ctx.drawImage(bmp, 0, 0, w, h);
     if (bmp.close) bmp.close();
     const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', JPEG_Q));
-    if (!blob) throw new Error('jpeg');
+    c.width = c.height = 0;
+    if (!blob || blob.type !== 'image/jpeg') throw new Error('jpeg');   // 未対応だとPNGが返るので弾く
     return { w, h, bytes: new Uint8Array(await blob.arrayBuffer()) };
   }
 
@@ -172,15 +181,25 @@ function prefetchOtherPages() {}
     busy = true; refreshForm(); setStatus('PDFを作成中…（写真の大きさによって少し時間がかかります）');
     try {
       const imgs = [];
-      for (const it of items) imgs.push(await toJpeg(it.file));   // 並び順どおりに処理
+      for (const it of items.slice()) imgs.push(await toJpeg(it.file));   // 並び順どおりに処理
       const blob = buildPdf(imgs);
       try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ sid: f.sid, name: $('tl-name').value.trim() })); } catch (e) {}
+      const fname = f.text + '.pdf';
+      // ホーム画面アプリ(standalone)ではblobダウンロードが効かないことがあるので共有シートを使う
+      const standalone = (navigator.standalone === true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+      if (standalone && navigator.canShare && navigator.share) {
+        const pf = new File([blob], fname, { type: 'application/pdf' });
+        if (navigator.canShare({ files: [pf] })) {
+          try { await navigator.share({ files: [pf] }); setStatus('共有シートから保存してください：' + fname, 'ok'); return; }
+          catch (e) { if (e && e.name === 'AbortError') { setStatus('キャンセルしました。'); return; } }
+        }
+      }
       const a = document.createElement('a');
       const url = URL.createObjectURL(blob);
-      a.href = url; a.download = f.text + '.pdf';
+      a.href = url; a.download = fname;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      setStatus('ダウンロードしました：' + f.text + '.pdf', 'ok');
+      setStatus('ダウンロードしました：' + fname, 'ok');
     } catch (err) {
       setStatus('PDFの作成に失敗しました。写真を選び直してもう一度お試しください。', 'error');
     } finally {
