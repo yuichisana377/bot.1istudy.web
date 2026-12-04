@@ -30,10 +30,7 @@
 .tl-thumb-bar .tl-del { color: #dc2626; }
 .tl-fields { display: flex; gap: 8px; }
 .tl-field { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
-.tl-field-id { flex: 0 0 110px; }
 .tl-field input { padding: 10px; border: 1px solid var(--border); border-radius: var(--r-md); font-size: 16px; font-family: inherit; background: var(--surface); color: var(--text); }
-.tl-fname-label { font-size: 11px; color: var(--text-tertiary); margin-top: 12px; }
-.tl-fname { font-size: 13px; font-weight: 700; color: var(--text); word-break: break-all; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--r-md); padding: 8px 10px; margin-top: 4px; min-height: 18px; }
 .tl-status { font-size: 12.5px; margin-top: 10px; min-height: 18px; color: var(--text-secondary); }
 .tl-status.is-error { color: #dc2626; }
 .tl-status.is-ok { color: #16a34a; font-weight: 700; }

@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="b090cc7ad9";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="885c58fc6e";/*@end*/// ============================================================
 //  Tools.js — 便利機能ページ
 //  ・国語Ⅰ甲B 授業プリント①～③：写真6枚（選んだ順）→ 1つのPDF → 提出用ファイル名でダウンロード
 //  ★ 写真はこの端末のブラウザ内だけで処理し、サーバーには送らない。
@@ -60,6 +60,7 @@ function prefetchOtherPages() {}
     const c = $('tl-count');
     c.textContent = items.length + ' / ' + NEED + ' 枚' + (items.length > NEED ? '（多すぎます）' : '');
     c.className = 'tl-count' + (items.length === NEED ? ' is-ok' : items.length > NEED ? ' is-over' : '');
+    if (!f.sid && !$('tl-kokugo').hidden) setStatus('ログイン情報から学籍番号（数字2桁以上）を取得できません。ログインし直してください。', 'error');
     const ready = items.length === NEED && f.sid.length === 2 && f.name.length > 0;
     $('tl-make').disabled = !ready || busy || picking;
     $('tl-pick').disabled = busy || picking;
