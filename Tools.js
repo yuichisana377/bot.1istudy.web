@@ -1,4 +1,4 @@
-/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="39d9988231";/*@end*/// ============================================================
+/*@ver*/(window.__jsVer=window.__jsVer||{})["Tools.js"]="b090cc7ad9";/*@end*/// ============================================================
 //  Tools.js — 便利機能ページ
 //  ・国語Ⅰ甲B 授業プリント①～③：写真6枚（選んだ順）→ 1つのPDF → 提出用ファイル名でダウンロード
 //  ★ 写真はこの端末のブラウザ内だけで処理し、サーバーには送らない。
@@ -26,22 +26,22 @@ function prefetchOtherPages() {}
   let picking = false;     // 写真の読み込み処理中
 
   $('tl-open-kokugo').addEventListener('click', () => {
+    if (!requireLoginOrRedirect()) return;   // 学籍番号をログイン情報から使うためログイン必須
     $('tl-menu').hidden = true; $('tl-kokugo').hidden = false; window.scrollTo(0, 0);
   });
   $('tl-back').addEventListener('click', () => {
     $('tl-kokugo').hidden = true; $('tl-menu').hidden = false;
   });
 
+  // 学籍番号はログイン情報から取る（入力させない）
+  function loginSid() {
+    const s = getLoginSession();
+    const digits = s && s.student_id ? String(s.student_id).replace(/\D/g, '') : '';
+    return digits.length >= 2 ? digits.slice(-2) : '';
+  }
   (function restore() {
     let p = null;
     try { p = JSON.parse(localStorage.getItem(PROFILE_KEY)); } catch (e) {}
-    let sid = p && p.sid || '';
-    if (!sid) {
-      const s = getLoginSession();
-      const digits = s && s.student_id ? String(s.student_id).replace(/\D/g, '') : '';
-      if (digits.length >= 2) sid = digits.slice(-2);
-    }
-    $('tl-sid').value = sid;
     $('tl-name').value = p && p.name || '';
   })();
 
@@ -51,13 +51,12 @@ function prefetchOtherPages() {}
     return s.replace(/[\\\/:*?"<>|\s\x00-\x1f]/g, '');
   }
   function fileBase() {
-    const sid = toHalfDigits($('tl-sid').value).replace(/\D/g, '').slice(-2);
+    const sid = loginSid();
     const name = cleanName($('tl-name').value);
     return { sid, name, text: sid + name + SEP + SUBJECT };
   }
   function refreshForm() {
     const f = fileBase();
-    $('tl-fname').textContent = (f.sid || f.name) ? f.text + '.pdf' : '';
     const c = $('tl-count');
     c.textContent = items.length + ' / ' + NEED + ' 枚' + (items.length > NEED ? '（多すぎます）' : '');
     c.className = 'tl-count' + (items.length === NEED ? ' is-ok' : items.length > NEED ? ' is-over' : '');
@@ -65,12 +64,12 @@ function prefetchOtherPages() {}
     $('tl-make').disabled = !ready || busy || picking;
     $('tl-pick').disabled = busy || picking;
   }
-  ['tl-sid', 'tl-name'].forEach((id) => $(id).addEventListener('input', refreshForm));
+  $('tl-name').addEventListener('input', refreshForm);
 
   $('tl-pick').addEventListener('click', () => $('tl-file').click());
   $('tl-file').addEventListener('change', async (e) => {
     if (busy || picking) { e.target.value = ''; return; }
-    const files = Array.from(e.target.files || []);   // ピッカーが返した順のまま
+    const files = Array.from(e.target.files || []).reverse();   // スマホのピッカーは逆順で返すため反転して、選んだ順にする
     e.target.value = '';
     picking = true; refreshForm();
     setStatus('');
@@ -183,7 +182,7 @@ function prefetchOtherPages() {}
       const imgs = [];
       for (const it of items.slice()) imgs.push(await toJpeg(it.file));   // 並び順どおりに処理
       const blob = buildPdf(imgs);
-      try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ sid: f.sid, name: $('tl-name').value.trim() })); } catch (e) {}
+      try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: $('tl-name').value.trim() })); } catch (e) {}
       const fname = f.text + '.pdf';
       // ホーム画面アプリ(standalone)ではblobダウンロードが効かないことがあるので共有シートを使う
       const standalone = (navigator.standalone === true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);

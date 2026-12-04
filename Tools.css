@@ -38,3 +38,11 @@
 .tl-status.is-error { color: #dc2626; }
 .tl-status.is-ok { color: #16a34a; font-weight: 700; }
 .tl-hint { font-size: 11px; color: var(--text-tertiary); margin-top: 10px; }
+
+/* スマホで横にはみ出さないように */
+.tl-panel, .tl-fields, .tl-field { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.tl-field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.tl-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tl-thumb-bar button { min-width: 0; padding: 6px 0; }
+.tl-menu-item, .tl-btn { box-sizing: border-box; max-width: 100%; }
+.tl-menu-title, .tl-panel-title, .tl-status { overflow-wrap: anywhere; }
