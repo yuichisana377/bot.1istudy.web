@@ -10,7 +10,7 @@
 //  ・ページ（HTML）は 503 のメンテナンス画面を返す。
 // ============================================================
 
-const MAINTENANCE = true;
+const MAINTENANCE = false;
 
 // サーバーが無くても動くページ（拡張子なし・小文字で比較）
 const ALLOWED_PAGES = ["/serviceinfo", "/tancheck", "/tools"];
